@@ -218,6 +218,30 @@ FUNCIONARIOS_EQUIPE = [
         "turno": "07:00 - 16:00",
     },
     {
+        "valor": "Fábio",
+        "nome": "Fábio",
+        "funcao": "Coordenador",
+        "icone": "👔",
+        "equipe": "Gestão / Liderança",
+        "turno": "07:00 - 17:00",
+    },
+    {
+        "valor": "William",
+        "nome": "William",
+        "funcao": "Serralheiro",
+        "icone": "🛠️",
+        "equipe": "Serralheria / Caldeiraria",
+        "turno": "08:00 - 17:00",
+    },
+    {
+        "valor": "Jonatas",
+        "nome": "Jonatas",
+        "funcao": "Líder",
+        "icone": "👷",
+        "equipe": "Gestão / Liderança",
+        "turno": "08:00 - 18:00",
+    },
+    {
         "valor": "Ailton",
         "nome": "Ailton",
         "funcao": "Mecânico",
@@ -673,7 +697,7 @@ def manifest_pwa():
 @app.route("/sw.js")
 def service_worker():
     sw_code = """
-    const CACHE_NAME = 'manutencao-jamaica-v6';
+    const CACHE_NAME = 'manutencao-jamaica-v7';
     self.addEventListener('install', event => {
         self.skipWaiting();
     });
@@ -1694,6 +1718,8 @@ tr.sem-resultado { display: none; }
 .tipo-preventiva { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); }
 .tipo-corretiva { background: rgba(249, 115, 22, 0.15); color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.3); }
 .tipo-predial { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+.tipo-serralheria { background: rgba(234, 179, 8, 0.15); color: #facc15; border: 1px solid rgba(234, 179, 8, 0.3); }
+.tipo-gestao { background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); }
 
 .sc-badge-emergencial, .sc-badge-programada, .sc-badge-reposicao {
     display: inline-block; padding: 5px 11px; border-radius: 99px;
@@ -2430,8 +2456,11 @@ if(modalEditarOS){
 const modalFinalizar = $('#modalFinalizar');
 if(modalFinalizar){
     const formFinalizar = $('#formFinalizar');
+    const inpEvidencia = $('#evidenciaFotoInput');
+    let qtdEvidenciasExistentes = 0;
+
     const limparPreviewEvidencia = vincularPreviewMultiplasImagens(
-        $('#evidenciaFotoInput'),
+        inpEvidencia,
         $('#previewEvidenciaBox'),
         $('#previewEvidenciaGrid'),
         $('#previewEvidenciaResumo')
@@ -2441,15 +2470,33 @@ if(modalFinalizar){
         btn.addEventListener('click', () => {
             formFinalizar.action = btn.dataset.url;
             $('#osNumeroFinalizar').textContent = btn.dataset.numero;
+            qtdEvidenciasExistentes = parseInt(btn.dataset.evidenciasCount || '0', 10) || 0;
             $$('input[name="funcionarios"]', formFinalizar).forEach(cb => cb.checked = false);
             $('#tempoTrabalhado').value = '01:00';
             if($('#obsTecnica')) $('#obsTecnica').value = '';
             if($('#pecaUtilizada')) $('#pecaUtilizada').value = '';
             if($('#qtdPecaUtilizada')) $('#qtdPecaUtilizada').value = '1';
             limparPreviewEvidencia();
+            if (inpEvidencia) {
+                if (qtdEvidenciasExistentes > 0) {
+                    inpEvidencia.removeAttribute('required');
+                } else {
+                    inpEvidencia.setAttribute('required', 'required');
+                }
+            }
             modalFinalizar.classList.add('aberto');
         });
     });
+
+    formFinalizar.addEventListener('submit', e => {
+        const arquivos = inpEvidencia && inpEvidencia.files ? inpEvidencia.files.length : 0;
+        if (qtdEvidenciasExistentes + arquivos === 0) {
+            e.preventDefault();
+            window.toast('Anexe pelo menos 1 foto de evidência antes de concluir a O.S.', 'erro');
+            inpEvidencia?.focus();
+        }
+    });
+
     const fecharFin = () => {
         limparPreviewEvidencia();
         modalFinalizar.classList.remove('aberto');
@@ -2488,6 +2535,7 @@ if(modalEvidenciaOS){
             if (Array.isArray(lista) && lista.length > 0) {
                 boxAtual.style.display = 'block';
                 const osId = btn.dataset.osId || '';
+                const podeRemoverIndividual = lista.length > 1;
                 lista.forEach(item => {
                     const card = document.createElement('div');
                     card.className = 'evidencia-item-card';
@@ -2507,35 +2555,38 @@ if(modalEvidenciaOS){
                     cap.textContent = item.nome || item.arquivo;
                     cap.title = item.nome || item.arquivo;
 
-                    const fRm = document.createElement('form');
-                    fRm.method = 'POST';
-                    fRm.action = `/os/evidencia-remover-item/${osId}`;
-                    fRm.style.margin = '0';
+                    card.append(link, cap);
 
-                    const hCsrf = document.createElement('input');
-                    hCsrf.type = 'hidden';
-                    hCsrf.name = 'csrf_token';
-                    hCsrf.value = window.__CSRF__ || '';
+                    if (podeRemoverIndividual) {
+                        const fRm = document.createElement('form');
+                        fRm.method = 'POST';
+                        fRm.action = `/os/evidencia-remover-item/${osId}`;
+                        fRm.style.margin = '0';
 
-                    const hArq = document.createElement('input');
-                    hArq.type = 'hidden';
-                    hArq.name = 'arquivo';
-                    hArq.value = item.arquivo;
+                        const hCsrf = document.createElement('input');
+                        hCsrf.type = 'hidden';
+                        hCsrf.name = 'csrf_token';
+                        hCsrf.value = window.__CSRF__ || '';
 
-                    const bRm = document.createElement('button');
-                    bRm.type = 'submit';
-                    bRm.className = 'excluir';
-                    bRm.style.cssText = 'width:100%;padding:5px 8px;font-size:11px;min-height:32px';
-                    bRm.textContent = '✕ Remover';
+                        const hArq = document.createElement('input');
+                        hArq.type = 'hidden';
+                        hArq.name = 'arquivo';
+                        hArq.value = item.arquivo;
 
-                    fRm.append(hCsrf, hArq, bRm);
-                    card.append(link, cap, fRm);
+                        const bRm = document.createElement('button');
+                        bRm.type = 'submit';
+                        bRm.className = 'excluir';
+                        bRm.style.cssText = 'width:100%;padding:5px 8px;font-size:11px;min-height:32px';
+                        bRm.textContent = '✕ Remover';
+
+                        fRm.append(hCsrf, hArq, bRm);
+                        card.appendChild(fRm);
+                    }
                     galeriaAtual.appendChild(card);
                 });
 
-                if (formRemoverTodasEv && btn.dataset.removeUrl) {
-                    formRemoverTodasEv.action = btn.dataset.removeUrl;
-                    formRemoverTodasEv.style.display = 'inline-flex';
+                if (formRemoverTodasEv) {
+                    formRemoverTodasEv.style.display = 'none';
                 }
             } else {
                 boxAtual.style.display = 'none';
@@ -2819,7 +2870,10 @@ HTML_OS = r"""
                                 data-obs="{{os.observacao_tecnica or ''}}"
                                 title="Editar O.S.">✏️ Editar</button>
                             {% if os.status!='Finalizada' %}
-                            <button type="button" class="finalizar btn-abrir-finalizar" data-url="{{url_for('finalizar',id=os.id)}}" data-numero="{{os.numero_os}}">✔ Finalizar</button>
+                            <button type="button" class="finalizar btn-abrir-finalizar"
+                                data-url="{{url_for('finalizar',id=os.id)}}"
+                                data-numero="{{os.numero_os}}"
+                                data-evidencias-count="{{lista_ev|length}}">✔ Finalizar</button>
                             <button type="button" class="pausar btn-abrir-pausar" data-url="{{url_for('pausar_os',id=os.id)}}" data-numero="{{os.numero_os}}" data-motivo="{{os.motivo_pausa}}" title="Pausar por falta de peça ou retomar">⏳ Espera</button>
                             {% else %}
                             <button type="button" class="evidencia-btn btn-gerenciar-evidencia"
@@ -2987,8 +3041,8 @@ HTML_OS = r"""
                 <textarea name="observacao_tecnica" id="obsTecnica" rows="3" placeholder="Descreva o que foi reparado, ajustado ou substituído..."></textarea>
             </div>
             <div class="campo">
-                <label>📷 Evidências do Trabalho Feito (PNG, JPG, WEBP até 6 MB cada)</label>
-                <input type="file" name="evidencia_foto" id="evidenciaFotoInput" accept="image/png,image/jpeg,image/webp" multiple>
+                <label>📷 Evidências do Trabalho Feito * (Obrigatório mín. 1 foto — PNG, JPG, WEBP até 6 MB cada)</label>
+                <input type="file" name="evidencia_foto" id="evidenciaFotoInput" accept="image/png,image/jpeg,image/webp" multiple required>
                 <div class="preview-evidencia-box" id="previewEvidenciaBox">
                     <span class="muted" id="previewEvidenciaResumo"></span>
                     <div class="preview-grid" id="previewEvidenciaGrid"></div>
@@ -3023,7 +3077,7 @@ HTML_OS = r"""
     <div class="modal">
         <h3>📷 Galeria de Evidências — O.S. <span id="osNumeroEvidencia"></span></h3>
         <div class="evidencia-box" id="evidenciaAtualModalBox" style="display:none;margin-bottom:14px">
-            <strong style="color:#4ade80;font-size:12.5px">Fotos Anexadas:</strong>
+            <strong style="color:#4ade80;font-size:12.5px">Fotos Anexadas (mínimo 1 foto obrigatória em O.S. concluída):</strong>
             <div class="galeria-evidencias" id="galeriaEvidenciasModal"></div>
         </div>
 
@@ -3040,10 +3094,6 @@ HTML_OS = r"""
                 <button type="button" class="limpar" data-fechar-evidencia>Fechar</button>
                 <button type="submit" class="salvar">💾 Enviar Fotos</button>
             </div>
-        </form>
-
-        <form id="formRemoverEvidenciaOS" method="POST" style="display:none;margin-top:10px;width:100%" data-perigo="1" data-confirm="Deseja remover permanentemente TODAS as fotos de evidência desta O.S.?" data-confirm-btn="Remover Todas">
-            <button type="submit" class="excluir" style="width:100%">🗑️ Remover Todas as Fotos</button>
         </form>
     </div>
 </div>
@@ -3718,12 +3768,28 @@ HTML_CENTRAL_GESTAO = r"""
                 <option value="mecanica">🔧 Mecânica & Auxiliar</option>
                 <option value="eletrica">⚡ Elétrica</option>
                 <option value="predial">🏢 Predial</option>
+                <option value="serralheria">🛠️ Serralheria</option>
+                <option value="gestao">👔 Coordenação & Liderança</option>
             </select>
         </div>
         <div class="grid-triplo" id="gridFuncionarios">
         {% for f in funcionarios_indiv %}
-            {% set cat_func = 'eletrica' if f.funcao == 'Eletricista' else ('predial' if f.funcao == 'Predial' else 'mecanica') %}
-            {% set badge_cls = 'tipo-preventiva' if f.funcao == 'Eletricista' else ('tipo-predial' if f.funcao == 'Predial' else 'tipo-corretiva') %}
+            {% if f.funcao == 'Eletricista' %}
+                {% set cat_func = 'eletrica' %}
+                {% set badge_cls = 'tipo-preventiva' %}
+            {% elif f.funcao == 'Predial' %}
+                {% set cat_func = 'predial' %}
+                {% set badge_cls = 'tipo-predial' %}
+            {% elif f.funcao == 'Serralheiro' %}
+                {% set cat_func = 'serralheria' %}
+                {% set badge_cls = 'tipo-serralheria' %}
+            {% elif f.funcao in ('Coordenador', 'Líder') %}
+                {% set cat_func = 'gestao' %}
+                {% set badge_cls = 'tipo-gestao' %}
+            {% else %}
+                {% set cat_func = 'mecanica' %}
+                {% set badge_cls = 'tipo-corretiva' %}
+            {% endif %}
             <div class="card-funcionario" data-cat="{{cat_func}}" style="background:#0c0e12;border:1px solid var(--bd);border-radius:12px;padding:16px">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
                     <h3 style="margin:0;color:var(--or2);font-size:16px">{{f.icone}} {{f.nome}}</h3>
@@ -4315,33 +4381,31 @@ def atualizar_evidencia_os(id):
 def remover_evidencia_item_rota(id):
     ordem = db.session.get(OrdemServico, id)
     if not ordem:
-        flash("Ordem de Serviço não encontrada.")
         return redirect(url_for("dashboard"))
 
-    alvo = os.path.basename(request.form.get("arquivo", "").strip())
-    if not alvo:
-        flash("Foto inválida.")
+    arquivo_alvo = os.path.basename(request.form.get("arquivo", "").strip())
+    if not arquivo_alvo:
         return redirect(url_for("dashboard"))
 
     existentes = listar_evidencias_ordem(ordem)
-    restantes = [item for item in existentes if item["arquivo"] != alvo]
-    if len(restantes) == len(existentes):
-        flash("Foto não encontrada nesta O.S.")
+    if ordem.status == "Finalizada" and len(existentes) <= 1:
+        flash(
+            "Não é permitido remover a última foto de evidência de uma O.S."
+            " concluída."
+        )
         return redirect(url_for("dashboard"))
 
-    try:
+    restantes = [e for e in existentes if e["arquivo"] != arquivo_alvo]
+    if len(restantes) != len(existentes):
+        remover_evidencia_os(arquivo_alvo)
         gravar_evidencias_ordem(ordem, restantes)
         db.session.commit()
-        remover_evidencia_os(alvo)
         registrar_auditoria(
             "Ordens de Serviço",
-            "Foto Evidência Removida",
-            f"Foto removida da O.S. {ordem.numero_os} ({len(restantes)} restante(s))",
+            "Foto de Evidência Removida",
+            f"O.S. {ordem.numero_os} ({arquivo_alvo})",
         )
         flash(f"Foto removida da O.S. {ordem.numero_os}.")
-    except Exception:
-        db.session.rollback()
-        flash("Erro ao remover a foto.")
     return redirect(url_for("dashboard"))
 
 
@@ -4349,38 +4413,39 @@ def remover_evidencia_item_rota(id):
 def remover_evidencia_rota(id):
     ordem = db.session.get(OrdemServico, id)
     if not ordem:
-        flash("Ordem de Serviço não encontrada.")
         return redirect(url_for("dashboard"))
-
-    existentes = listar_evidencias_ordem(ordem)
-    if existentes:
-        try:
-            gravar_evidencias_ordem(ordem, [])
-            db.session.commit()
-            for item in existentes:
-                remover_evidencia_os(item["arquivo"])
-            registrar_auditoria(
-                "Ordens de Serviço",
-                "Evidências O.S. Removidas",
-                f"Todas as {len(existentes)} foto(s) removidas da O.S. {ordem.numero_os}",
-            )
-            flash(f"Fotos de evidência removidas da O.S. {ordem.numero_os}.")
-        except Exception:
-            db.session.rollback()
-            flash("Erro ao remover evidências.")
+    if ordem.status == "Finalizada":
+        flash(
+            "Não é permitido remover todas as evidências de uma O.S. concluída."
+        )
+        return redirect(url_for("dashboard"))
+    if ordem.evidencia_imagem:
+        remover_evidencia_os(ordem.evidencia_imagem)
+        ordem.evidencia_imagem = ""
+        ordem.evidencia_nome = ""
+        db.session.commit()
+        registrar_auditoria(
+            "Ordens de Serviço",
+            "Todas Evidências Removidas",
+            f"O.S. {ordem.numero_os}",
+        )
+        flash(f"Todas as evidências da O.S. {ordem.numero_os} foram removidas.")
     return redirect(url_for("dashboard"))
 
 
+# ==============================================================================
+# ENDPOINT AO VIVO PARA POP-UP DE NOVA O.S.
+# ==============================================================================
 @app.route("/api/os/novas")
 def api_novas_os():
     try:
         ultimo_id = int(request.args.get("ultimo_id", 0))
-    except (ValueError, TypeError):
+    except (TypeError, ValueError):
         ultimo_id = 0
 
-    max_id = db.session.query(db.func.max(OrdemServico.id)).scalar() or 0
     if ultimo_id <= 0:
-        return jsonify({"ultimo_id": max_id, "ordens": []})
+        max_id = db.session.query(db.func.max(OrdemServico.id)).scalar() or 0
+        return jsonify({"ordens": [], "ultimo_id": max_id})
 
     novas = (
         OrdemServico.query.filter(OrdemServico.id > ultimo_id)
@@ -4402,24 +4467,28 @@ def api_novas_os():
         }
         for o in novas
     ]
-    return jsonify({"ultimo_id": max_id, "ordens": lista})
+    max_id = lista[-1]["id"] if lista else ultimo_id
+    return jsonify({"ordens": lista, "ultimo_id": max_id})
 
 
 # ==============================================================================
-# ROTAS LOBBY E ORDENS DE SERVIÇO (CHÃO DE FÁBRICA)
+# ROTAS DO LOBBY E ORDENS DE SERVIÇO (CHÃO DE FÁBRICA)
 # ==============================================================================
 @app.route("/")
 def lobby():
     ordens = OrdemServico.query.all()
     total = len(ordens)
-    abertas = sum(1 for o in ordens if o.status == "Aberta")
+    finalizadas = sum(1 for o in ordens if o.status == "Finalizada")
     aguardando = sum(1 for o in ordens if o.status == "Aguardando Peça")
+    abertas = total - finalizadas - aguardando
     ultimo_os_id = max((o.id for o in ordens), default=0)
+
     return renderizar(
         HTML_LOBBY,
         total=total,
         abertas=abertas,
         aguardando=aguardando,
+        finalizadas=finalizadas,
         proxima=gerar_numero_os(),
         ultimo_os_id=ultimo_os_id,
     )
@@ -4431,20 +4500,22 @@ def dashboard():
     prefill_setor = request.args.get("abrir_maquina", "").strip()
     ordens = OrdemServico.query.order_by(OrdemServico.id.desc()).all()
     total = len(ordens)
-    abertas = sum(1 for o in ordens if o.status == "Aberta")
-    aguardando = sum(1 for o in ordens if o.status == "Aguardando Peça")
     finalizadas = sum(1 for o in ordens if o.status == "Finalizada")
-    pct_final = round(finalizadas / total * 100) if total else 0
-    ultimo_os_id = max((o.id for o in ordens), default=0)
+    aguardando = sum(1 for o in ordens if o.status == "Aguardando Peça")
+    abertas = total - finalizadas - aguardando
+    pct_final = round(finalizadas * 100 / total) if total else 0
+    ultimo_os_id = ordens[0].id if ordens else 0
 
+    maquinas_spare = [m.maquina for m in MaquinaSpare.query.all()]
+    maquinas_os = [o.setor for o in ordens if o.setor]
+    maquinas_sugeridas = sorted(
+        list(set(maquinas_spare + maquinas_os)), key=lambda s: s.lower()
+    )
     pecas_estoque = (
         ItemEstoque.query.filter(ItemEstoque.quantidade > 0)
         .order_by(ItemEstoque.nome.asc())
         .all()
     )
-    maquinas_spare = [m.maquina for m in MaquinaSpare.query.all()]
-    maquinas_os = [o.setor for o in ordens if o.setor]
-    maquinas_sugeridas = sorted(list(set(maquinas_spare + maquinas_os)))
 
     return renderizar(
         HTML_OS,
@@ -4469,25 +4540,28 @@ def dashboard():
 @app.route("/criar", methods=["POST"])
 def criar():
     solicitante = request.form.get("solicitante", "").strip()
+    setor = request.form.get("setor", "").strip()
+    titulo = request.form.get("titulo", "").strip()
+    prioridade = request.form.get("prioridade", "Média")
+    responsavel = request.form.get("responsavel", "").strip()
+
     if not solicitante:
-        flash("Preencha o nome do solicitante.")
+        flash("Erro: o campo Solicitante é obrigatório.")
         return redirect(url_for("dashboard"))
 
-    prioridade = request.form.get("prioridade", "Média")
     if prioridade not in PRIORIDADES_VALIDAS:
         prioridade = "Média"
 
     with os_lock:
         try:
-            numero_os = gerar_numero_os()
             nova = OrdemServico(
-                numero_os=numero_os,
+                numero_os=gerar_numero_os(),
                 solicitante=solicitante[:100],
-                setor=request.form.get("setor", "").strip()[:100],
-                titulo=request.form.get("titulo", "").strip()[:200],
+                setor=setor[:100],
+                titulo=titulo[:200],
                 descricao="",
                 prioridade=prioridade,
-                responsavel=request.form.get("responsavel", "").strip()[:100],
+                responsavel=responsavel[:100],
                 abertura=agora_formatado(),
                 status="Aberta",
             )
@@ -4496,12 +4570,13 @@ def criar():
             registrar_auditoria(
                 "Ordens de Serviço",
                 "Abertura O.S.",
-                f"O.S. {numero_os} aberta por {solicitante}",
+                f"O.S. {nova.numero_os} - Máq: {nova.setor}",
             )
-            flash(f"Ordem de Serviço {numero_os} registrada com sucesso.")
+            flash(f"Ordem de Serviço {nova.numero_os} aberta com sucesso!")
         except Exception:
             db.session.rollback()
-            flash("Erro ao registrar a Ordem de Serviço. Tente novamente.")
+            flash("Erro ao salvar Ordem de Serviço no banco.")
+
     return redirect(url_for("dashboard"))
 
 
@@ -4514,46 +4589,55 @@ def editar_os(id):
 
     solicitante = request.form.get("solicitante", "").strip()
     if not solicitante:
-        flash("O campo Solicitante é obrigatório.")
+        flash("Erro: o campo Solicitante é obrigatório.")
         return redirect(url_for("dashboard"))
 
+    setor = request.form.get("setor", "").strip()
+    titulo = request.form.get("titulo", "").strip()
+    responsavel = request.form.get("responsavel", "").strip()
     prioridade = request.form.get("prioridade", "Média")
-    if prioridade not in PRIORIDADES_VALIDAS:
-        prioridade = "Média"
-
     status = request.form.get("status", "Aberta")
-    if status not in STATUS_OS_VALIDOS:
-        status = ordem.status
-
     tipo_manutencao = request.form.get("tipo_manutencao", "").strip()
-    if tipo_manutencao not in TIPOS_MANUTENCAO:
+    tempo_str = request.form.get("tempo_trabalhado", "").strip()
+    obs_tecnica = request.form.get("observacao_tecnica", "").strip()
+
+    if prioridade not in PRIORIDADES_VALIDAS:
+        prioridade = ordem.prioridade or "Média"
+    if status not in STATUS_OS_VALIDOS:
+        status = ordem.status or "Aberta"
+    if tipo_manutencao and tipo_manutencao not in TIPOS_MANUTENCAO:
         tipo_manutencao = ""
 
-    funcs_selecionados = [
+    if status == "Finalizada" and len(listar_evidencias_ordem(ordem)) == 0:
+        flash(
+            "Para concluir a O.S., anexe pelo menos 1 foto de evidência usando"
+            " o botão 'Finalizar'."
+        )
+        return redirect(url_for("dashboard"))
+
+    funcs = [
         f
         for f in request.form.getlist("funcionarios")
         if f in FUNCIONARIOS_VALIDOS
     ]
-    tempo_str = request.form.get("tempo_trabalhado", "").strip()
-    horas_decimais = (
-        tempo_hhmm_para_horas_decimais(tempo_str)
-        if tempo_str
-        else (ordem.horas_trabalhadas or 0.0)
-    )
 
     try:
         ordem.solicitante = solicitante[:100]
-        ordem.setor = request.form.get("setor", "").strip()[:100]
-        ordem.titulo = request.form.get("titulo", "").strip()[:200]
-        ordem.responsavel = request.form.get("responsavel", "").strip()[:100]
+        ordem.setor = setor[:100]
+        ordem.titulo = titulo[:200]
+        ordem.responsavel = responsavel[:100]
         ordem.prioridade = prioridade
         ordem.status = status
         ordem.tipo_manutencao = tipo_manutencao
-        ordem.funcionarios = ", ".join(funcs_selecionados)
-        ordem.horas_trabalhadas = horas_decimais
-        ordem.observacao_tecnica = request.form.get(
-            "observacao_tecnica", ""
-        ).strip()[:2000]
+        ordem.observacao_tecnica = obs_tecnica
+
+        if funcs:
+            ordem.funcionarios = ", ".join(funcs)
+        elif status != "Finalizada":
+            ordem.funcionarios = ""
+
+        if tempo_str:
+            ordem.horas_trabalhadas = tempo_hhmm_para_horas_decimais(tempo_str)
 
         if status == "Finalizada":
             if not ordem.finalizacao:
@@ -4570,36 +4654,34 @@ def editar_os(id):
         registrar_auditoria(
             "Ordens de Serviço",
             "Edição O.S.",
-            f"O.S. {ordem.numero_os} editada",
+            f"O.S. {ordem.numero_os} atualizada",
         )
-        flash(f"Ordem de Serviço {ordem.numero_os} atualizada com sucesso.")
+        flash(f"Ordem de Serviço {ordem.numero_os} atualizada com sucesso!")
     except Exception:
         db.session.rollback()
         flash("Erro ao salvar alterações na Ordem de Serviço.")
+
     return redirect(url_for("dashboard"))
 
 
-@app.route("/pausar/<int:id>", methods=["POST"])
+@app.route("/pausar-os/<int:id>", methods=["POST"])
 def pausar_os(id):
     ordem = db.session.get(OrdemServico, id)
     if not ordem or ordem.status == "Finalizada":
-        flash("Operação inválida para esta O.S.")
         return redirect(url_for("dashboard"))
-
     novo_status = request.form.get("novo_status", "Aguardando Peça")
+    motivo = request.form.get("motivo_pausa", "").strip()
     if novo_status not in ("Aguardando Peça", "Aberta"):
         novo_status = "Aguardando Peça"
-    motivo = request.form.get("motivo_pausa", "").strip()[:200]
-
     ordem.status = novo_status
     ordem.motivo_pausa = motivo if novo_status == "Aguardando Peça" else ""
     db.session.commit()
     registrar_auditoria(
         "Ordens de Serviço",
-        "Status O.S.",
-        f"O.S. {ordem.numero_os} alterada para {novo_status}",
+        f"Status -> {novo_status}",
+        f"O.S. {ordem.numero_os} ({motivo})",
     )
-    flash(f"Status da O.S. {ordem.numero_os} atualizado para {novo_status}.")
+    flash(f"Status da O.S. {ordem.numero_os} alterado para: {novo_status}.")
     return redirect(url_for("dashboard"))
 
 
@@ -4607,105 +4689,108 @@ def pausar_os(id):
 def finalizar(id):
     ordem = db.session.get(OrdemServico, id)
     if not ordem or ordem.status == "Finalizada":
-        flash("Ordem de Serviço inválida ou já finalizada.")
         return redirect(url_for("dashboard"))
 
     tipo_manutencao = request.form.get("tipo_manutencao", "").strip()
-    if tipo_manutencao not in TIPOS_MANUTENCAO:
-        flash("Selecione o Tipo de Manutenção (Preventiva ou Corretiva).")
-        return redirect(url_for("dashboard"))
-
-    funcs_selecionados = [
+    funcionarios_lista = [
         f
         for f in request.form.getlist("funcionarios")
         if f in FUNCIONARIOS_VALIDOS
     ]
-    if not funcs_selecionados:
-        flash("Selecione pelo menos um funcionário que atuou nesta O.S.")
-        return redirect(url_for("dashboard"))
-
     tempo_str = request.form.get("tempo_trabalhado", "").strip()
-    horas_decimais = tempo_hhmm_para_horas_decimais(tempo_str)
-    if horas_decimais <= 0:
-        flash("Informe um tempo trabalhado válido (maior que 00:00).")
+    obs_tecnica = request.form.get("observacao_tecnica", "").strip()
+    peca_id_raw = request.form.get("peca_id", "").strip()
+    peca_qtd_raw = request.form.get("peca_qtd", "0").strip()
+
+    if tipo_manutencao not in TIPOS_MANUTENCAO:
+        flash("Selecione o tipo de manutenção (Preventiva ou Corretiva).")
+        return redirect(url_for("dashboard"))
+    if not funcionarios_lista:
+        flash("Selecione pelo menos um funcionário que executou o serviço.")
         return redirect(url_for("dashboard"))
 
-    obs_tecnica = request.form.get("observacao_tecnica", "").strip()[:2000]
-    peca_id_raw = request.form.get("peca_id", "").strip()
-    peca_qtd_raw = request.form.get("peca_qtd", "1").strip()
+    horas = tempo_hhmm_para_horas_decimais(tempo_str)
+    if horas <= 0:
+        flash("Informe o tempo trabalhado válido (ex: 01:30).")
+        return redirect(url_for("dashboard"))
 
     existentes = listar_evidencias_ordem(ordem)
-    arquivos_evidencia = request.files.getlist("evidencia_foto")
-    novos_itens_ev, erro_evidencia = salvar_multiplas_evidencias_os(
-        arquivos_evidencia,
+    arquivos_ev = request.files.getlist("evidencia_foto")
+    novas_evidencias, erro_ev = salvar_multiplas_evidencias_os(
+        arquivos_ev,
         ordem.numero_os,
         existentes=len(existentes),
         ordem_id=ordem.id,
     )
-    if erro_evidencia:
+    if erro_ev:
         db.session.rollback()
-        flash(erro_evidencia)
+        flash(erro_ev)
+        return redirect(url_for("dashboard"))
+
+    todas_evidencias = existentes + novas_evidencias
+    if not todas_evidencias:
+        db.session.rollback()
+        flash(
+            "Obrigatório anexar pelo menos 1 foto de evidência para concluir a"
+            " O.S."
+        )
         return redirect(url_for("dashboard"))
 
     try:
         if peca_id_raw:
-            try:
-                p_id = int(peca_id_raw)
-                p_qtd = int(peca_qtd_raw)
-                peca = db.session.get(ItemEstoque, p_id)
-                if peca and p_qtd > 0:
-                    if peca.quantidade < p_qtd:
-                        for item in novos_itens_ev:
-                            remover_evidencia_os(item["arquivo"])
-                        flash(
-                            f"Saldo insuficiente em estoque para '{peca.nome}'"
-                            f" (Saldo: {peca.quantidade})."
-                        )
-                        return redirect(url_for("dashboard"))
-                    peca.quantidade -= p_qtd
-                    peca.ultima_atualizacao = agora_formatado()
-                    db.session.add(
-                        HistoricoMovimentacao(
-                            peca_codigo=peca.codigo,
-                            peca_nome=peca.nome,
-                            tipo="Retirada",
-                            quantidade=p_qtd,
-                            solicitante=f"Baixa via O.S. {ordem.numero_os}",
-                            data_hora=agora_formatado(),
-                        )
+            with estoque_lock:
+                peca = db.session.get(ItemEstoque, int(peca_id_raw))
+                qtd_util = max(1, int(peca_qtd_raw or 1))
+                if not peca or peca.quantidade < qtd_util:
+                    db.session.rollback()
+                    for item in novas_evidencias:
+                        remover_evidencia_os(item["arquivo"])
+                    flash(
+                        "Erro: Saldo insuficiente no estoque para a peça"
+                        " selecionada."
                     )
-            except ValueError:
-                pass
+                    return redirect(url_for("dashboard"))
+                peca.quantidade -= qtd_util
+                peca.ultima_atualizacao = agora_formatado()
+                db.session.add(
+                    HistoricoMovimentacao(
+                        peca_codigo=peca.codigo,
+                        peca_nome=peca.nome,
+                        tipo="Retirada",
+                        quantidade=qtd_util,
+                        solicitante=f"O.S. {ordem.numero_os}",
+                        data_hora=agora_formatado(),
+                    )
+                )
 
-        ordem.finalizacao = agora_formatado()
+        agora = agora_formatado()
+        ordem.finalizacao = agora
         ordem.status = "Finalizada"
-        ordem.motivo_pausa = ""
-        ordem.tempo_total = calcular_tempo_total(
-            ordem.abertura, ordem.finalizacao
-        )
+        ordem.tempo_total = calcular_tempo_total(ordem.abertura, agora)
         ordem.tipo_manutencao = tipo_manutencao
-        ordem.funcionarios = ", ".join(funcs_selecionados)
-        ordem.horas_trabalhadas = horas_decimais
+        ordem.funcionarios = ", ".join(funcionarios_lista)
+        ordem.horas_trabalhadas = horas
         ordem.observacao_tecnica = obs_tecnica
-        if novos_itens_ev:
-            gravar_evidencias_ordem(ordem, existentes + novos_itens_ev)
-
+        ordem.motivo_pausa = ""
+        gravar_evidencias_ordem(ordem, todas_evidencias)
         db.session.commit()
+
+        qtd_ev = len(todas_evidencias)
         registrar_auditoria(
             "Ordens de Serviço",
             "Finalização O.S.",
-            f"O.S. {ordem.numero_os} finalizada por {ordem.funcionarios} com"
-            f" {len(novos_itens_ev)} foto(s)",
+            f"O.S. {ordem.numero_os} ({tipo_manutencao}, {horas}h, {qtd_ev} foto(s))",
         )
         flash(
-            f"Ordem de Serviço {ordem.numero_os} finalizada e auditada com"
-            " sucesso!"
+            f"Ordem de Serviço {ordem.numero_os} finalizada com {qtd_ev}"
+            " foto(s) de evidência!"
         )
     except Exception:
         db.session.rollback()
-        for item in novos_itens_ev:
+        for item in novas_evidencias:
             remover_evidencia_os(item["arquivo"])
         flash("Erro ao finalizar Ordem de Serviço.")
+
     return redirect(url_for("dashboard"))
 
 
@@ -4714,23 +4799,20 @@ def excluir(id):
     ordem = db.session.get(OrdemServico, id)
     if ordem:
         num = ordem.numero_os
-        ev_antiga = ordem.evidencia_imagem
+        remover_evidencia_os(ordem.evidencia_imagem)
         db.session.delete(ordem)
         db.session.commit()
-        remover_evidencia_os(ev_antiga)
-        registrar_auditoria(
-            "Ordens de Serviço", "Exclusão O.S.", f"O.S. {num} removida"
-        )
+        registrar_auditoria("Ordens de Serviço", "Exclusão O.S.", f"O.S. {num}")
         flash(f"Ordem de Serviço {num} excluída.")
     return redirect(url_for("dashboard"))
 
 
-@app.route("/imprimir/os/<int:id>")
+@app.route("/imprimir-os/<int:id>")
 def imprimir_os(id):
     ordem = db.session.get(OrdemServico, id)
     if not ordem:
-        return "Ordem de Serviço não encontrada.", 404
-    return renderizar(
+        return "Ordem de Serviço não encontrada", 404
+    return render_template_string(
         HTML_IMPRESSAO_OS, os=ordem, fmt_hhmm=horas_decimais_para_hhmm
     )
 
@@ -4738,49 +4820,38 @@ def imprimir_os(id):
 @app.route("/excel")
 def excel():
     ordens = OrdemServico.query.order_by(OrdemServico.id.desc()).all()
-    dados = [
+    df = pd.DataFrame([
         {
-            "Número O.S.": o.numero_os,
+            "Número OS": o.numero_os,
             "Solicitante": o.solicitante,
-            "Máquina / Setor": o.setor or "",
-            "Causa": o.titulo or "",
+            "Máquina / Equipamento": o.setor,
+            "Causa": o.titulo,
             "Prioridade": o.prioridade,
-            "Responsável": o.responsavel or "",
-            "Tipo Manutenção": o.tipo_manutencao or "",
-            "Funcionários": o.funcionarios or "",
-            "Tempo Apontado": (
-                horas_decimais_para_hhmm(o.horas_trabalhadas)
-                if o.horas_trabalhadas
-                else ""
-            ),
-            "Laudo Técnico": o.observacao_tecnica or "",
-            "Evidências Fotográficas": (
-                f"{len(o.evidencias_lista)} foto(s)"
-                if o.evidencias_lista
-                else ""
-            ),
+            "Setor": o.responsavel,
+            "Tipo Manutenção": o.tipo_manutencao,
+            "Executantes": o.funcionarios,
+            "Horas Apontadas": horas_decimais_para_hhmm(o.horas_trabalhadas),
+            "Laudo Técnico": o.observacao_tecnica,
+            "Qtd Fotos Evidência": len(listar_evidencias_ordem(o)),
             "Status": o.status,
             "Abertura": o.abertura,
-            "Finalização": o.finalizacao or "",
-            "Lead Time": o.tempo_total or "",
+            "Finalização": o.finalizacao,
+            "Lead Time": o.tempo_total,
         }
         for o in ordens
-    ]
+    ])
     return gerar_excel(
-        pd.DataFrame(dados),
-        "Ordens de Servico",
-        "ordens_servico",
-        coluna_status="Status",
+        df, "Ordens_Servico", "ordens_servico", coluna_status="Status"
     )
 
 
 # ==============================================================================
-# CENTRAL DE GESTÃO UNIFICADA (PROTEGIDA POR SENHA)
+# CENTRAL DE GESTÃO UNIFICADA (ESTOQUE, SPARE PARTS, PCM, COMPRAS, INDICADORES, BACKUP)
 # ==============================================================================
-@app.route("/central-gestao")
+@app.route("/gestao")
 @requer_login
 def central_gestao():
-    pecas = ItemEstoque.query.order_by(ItemEstoque.nome.asc()).all()
+    pecas = ItemEstoque.query.order_by(ItemEstoque.id.desc()).all()
     movimentacoes = (
         HistoricoMovimentacao.query.order_by(HistoricoMovimentacao.id.desc())
         .limit(40)
@@ -4792,40 +4863,23 @@ def central_gestao():
     total_movimentacoes = HistoricoMovimentacao.query.count()
     mapa_estoque = {p.codigo.upper(): p.quantidade for p in pecas}
 
-    maquinas = MaquinaSpare.query.order_by(MaquinaSpare.maquina.asc()).all()
+    maquinas = MaquinaSpare.query.order_by(MaquinaSpare.id.desc()).all()
 
     hoje = date.today()
-    planos = PlanoPreventivo.query.all()
+    planos = PlanoPreventivo.query.order_by(PlanoPreventivo.id.desc()).all()
+    atrasados = 0
     for p in planos:
         p.status_calc = status_plano(p, hoje)
-    planos.sort(
-        key=lambda x: (
-            0 if x.status_calc == "Atrasado" else 1,
-            parse_data_br(x.proxima_execucao) or date.max,
-        )
-    )
-    total_planos = len(planos)
-    atrasados = sum(1 for p in planos if p.status_calc == "Atrasado")
-    agendados = total_planos - atrasados
+        if p.status_calc == "Atrasado":
+            atrasados += 1
     arquivos_pcm = ArquivoPCM.query.order_by(ArquivoPCM.id.desc()).all()
 
     compras = SolicitacaoCompra.query.order_by(
         SolicitacaoCompra.id.desc()
     ).all()
-    total_sc = len(compras)
-    emergenciais = sum(
-        1 for c in compras if c.tipo_sc == "S.C. Emergencial"
-    )
-    programadas = sum(
-        1 for c in compras if c.tipo_sc == "S.C. Programada"
-    )
-    reposicao = sum(
-        1 for c in compras if c.tipo_sc == "S.C. Reposição / Estoque"
-    )
-
     repor_codigo = request.args.get("repor_codigo", "").strip()
     repor_nome = request.args.get("repor_nome", "").strip()
-    repor_qtd = request.args.get("repor_qtd", "").strip()
+    repor_qtd = request.args.get("repor_qtd", "1").strip()
     repor_item = (
         {"codigo": repor_codigo, "nome": repor_nome, "qtd": repor_qtd}
         if repor_codigo
@@ -4833,6 +4887,7 @@ def central_gestao():
     )
 
     ordens_fin = OrdemServico.query.filter_by(status="Finalizada").all()
+    ultimo_os_id = db.session.query(db.func.max(OrdemServico.id)).scalar() or 0
     total_fin = len(ordens_fin)
     total_preventiva = sum(
         1 for o in ordens_fin if o.tipo_manutencao == "Preventiva"
@@ -4841,196 +4896,194 @@ def central_gestao():
         1 for o in ordens_fin if o.tipo_manutencao == "Corretiva"
     )
     pct_geral_prev = (
-        round((total_preventiva / total_fin) * 100, 1) if total_fin > 0 else 0
+        round((total_preventiva * 100 / total_fin), 1) if total_fin > 0 else 0
     )
 
-    corretivas = [
+    corretivas_fin = [
         o for o in ordens_fin if o.tipo_manutencao == "Corretiva"
     ]
-    horas_corr = [
-        o.horas_trabalhadas
-        for o in corretivas
-        if (o.horas_trabalhadas or 0) > 0
-    ]
-    mttr_horas = sum(horas_corr) / len(horas_corr) if horas_corr else 0.0
-    mttr_str = horas_decimais_para_hhmm(mttr_horas)
+    soma_horas_reparo = sum(
+        (o.horas_trabalhadas or 0) for o in corretivas_fin
+    )
+    mttr_horas = (
+        round(soma_horas_reparo / len(corretivas_fin), 2)
+        if corretivas_fin
+        else 0
+    )
+    mttr_str = (
+        horas_decimais_para_hhmm(mttr_horas) if mttr_horas > 0 else "0h 00min"
+    )
 
     grupos_maquinas = {}
-    for o in corretivas:
-        nome_maq = (o.setor or "").strip() or "Sem Máquina Informada"
-        chave_maq = normalizar_chave_maquina(nome_maq)
+    for o in corretivas_fin:
+        nome_bruto = (o.setor or "").strip()
+        if not nome_bruto:
+            continue
+        chave_maq = normalizar_chave_maquina(nome_bruto)
         if chave_maq not in grupos_maquinas:
             grupos_maquinas[chave_maq] = {
                 "chave": chave_maq,
-                "nome": nome_maq,
+                "nome": nome_bruto,
+                "ordens": [],
                 "datas": [],
-                "horas": [],
-                "corretivas": 0,
+                "horas_reparo": 0.0,
             }
-        grupos_maquinas[chave_maq]["corretivas"] += 1
-        if (o.horas_trabalhadas or 0) > 0:
-            grupos_maquinas[chave_maq]["horas"].append(o.horas_trabalhadas)
-        try:
-            dt_ab = datetime.strptime(o.abertura, FORMATO_DATA)
-            grupos_maquinas[chave_maq]["datas"].append(dt_ab)
-        except Exception:
-            pass
+        grupos_maquinas[chave_maq]["ordens"].append(o)
+        grupos_maquinas[chave_maq]["horas_reparo"] += o.horas_trabalhadas or 0.0
+        for dt_campo in (o.abertura, o.finalizacao):
+            if dt_campo:
+                try:
+                    grupos_maquinas[chave_maq]["datas"].append(
+                        datetime.strptime(dt_campo, FORMATO_DATA)
+                    )
+                    break
+                except ValueError:
+                    pass
 
     mtbf_maquinas = []
-    intervalos_gerais_horas = []
-    for chave_maq, info in grupos_maquinas.items():
-        datas_ord = sorted(info["datas"])
-        mtbf_maq_h = 0.0
+    mtbf_valores_validos = []
+    for g in grupos_maquinas.values():
+        qtd_corr = len(g["ordens"])
+        datas_ord = sorted(g["datas"])
+        mtbf_h = None
         if len(datas_ord) >= 2:
-            diffs_h = [
-                max(0.0, (datas_ord[i] - datas_ord[i - 1]).total_seconds() / 3600.0)
-                for i in range(1, len(datas_ord))
-            ]
-            mtbf_maq_h = sum(diffs_h) / len(diffs_h)
-            intervalos_gerais_horas.extend(diffs_h)
-
-        mttr_maq_h = (
-            sum(info["horas"]) / len(info["horas"]) if info["horas"] else 0.0
-        )
-        horas_totais_maq = sum(info["horas"])
+            span_h = (datas_ord[-1] - datas_ord[0]).total_seconds() / 3600.0
+            mtbf_h = round(span_h / (len(datas_ord) - 1), 1)
+            mtbf_valores_validos.append(mtbf_h)
+        mttr_maq_h = round(g["horas_reparo"] / qtd_corr, 2) if qtd_corr else 0.0
         mtbf_maquinas.append({
-            "chave": chave_maq,
-            "nome": info["nome"],
-            "corretivas": info["corretivas"],
-            "mtbf_horas": round(mtbf_maq_h, 2),
+            "chave": g["chave"],
+            "nome": g["nome"],
+            "corretivas": qtd_corr,
+            "mtbf_horas": mtbf_h,
             "mtbf_str": (
-                formatar_duracao_indicador(mtbf_maq_h)
-                if len(datas_ord) >= 2
+                formatar_duracao_indicador(mtbf_h)
+                if mtbf_h is not None
                 else "Aguard. 2ª falha"
             ),
-            "mttr_str": horas_decimais_para_hhmm(mttr_maq_h),
-            "horas_str": horas_decimais_para_hhmm(horas_totais_maq),
+            "mttr_str": (
+                horas_decimais_para_hhmm(mttr_maq_h)
+                if mttr_maq_h > 0
+                else "0h 00min"
+            ),
+            "horas_str": horas_decimais_para_hhmm(g["horas_reparo"]),
         })
-
-    mtbf_maquinas.sort(key=lambda x: (-x["corretivas"], x["nome"].lower()))
-    mtbf_horas = (
-        sum(intervalos_gerais_horas) / len(intervalos_gerais_horas)
-        if intervalos_gerais_horas
-        else 0.0
-    )
-    mtbf_str = (
-        formatar_duracao_indicador(mtbf_horas)
-        if intervalos_gerais_horas
-        else "Sem recorrência"
+    mtbf_maquinas.sort(
+        key=lambda x: (-x["corretivas"], x["nome"].lower())
     )
 
-    agrupamento = {}
+    if mtbf_valores_validos:
+        mtbf_geral_h = round(
+            sum(mtbf_valores_validos) / len(mtbf_valores_validos), 1
+        )
+        mtbf_str = formatar_duracao_indicador(mtbf_geral_h)
+    else:
+        mtbf_str = "N/D"
+
+    agrupado = {}
     for o in ordens_fin:
-        chave = chave_mes_os(o) or "Sem Data"
-        if chave not in agrupamento:
-            agrupamento[chave] = {
-                "prev": 0,
-                "corr": 0,
-                "total": 0,
-                "horas": 0.0,
-            }
-        agrupamento[chave]["total"] += 1
-        agrupamento[chave]["horas"] += o.horas_trabalhadas or 0.0
+        chave = chave_mes_os(o)
+        if not chave:
+            continue
+        item = agrupado.setdefault(
+            chave,
+            {"prev_qtd": 0, "corr_qtd": 0, "prev_horas": 0.0, "corr_horas": 0.0},
+        )
+        h = o.horas_trabalhadas or 0.0
         if o.tipo_manutencao == "Preventiva":
-            agrupamento[chave]["prev"] += 1
+            item["prev_qtd"] += 1
+            item["prev_horas"] += h
         elif o.tipo_manutencao == "Corretiva":
-            agrupamento[chave]["corr"] += 1
+            item["corr_qtd"] += 1
+            item["corr_horas"] += h
 
     dados_tabela = []
-    meses_lista = []
-    for chave in sorted(agrupamento.keys(), reverse=True):
-        item = agrupamento[chave]
-        partes = chave.split("-")
-        mes_nome = (
-            f"{MESES_PT.get(partes[1], partes[1])}/{partes[0]}"
-            if len(partes) == 2
-            else chave
-        )
-        meses_lista.append({"chave": chave, "nome": mes_nome})
+    meses = []
+    for chave in sorted(agrupado.keys(), reverse=True):
+        ano, mes_num = chave.split("-")
+        nome_fmt = f"{MESES_PT.get(mes_num, mes_num)} / {ano}"
+        meses.append({"chave": chave, "nome": nome_fmt})
+        info = agrupado[chave]
         dados_tabela.append({
             "chave": chave,
-            "mes_nome": mes_nome,
-            "total_os": item["total"],
-            "prev_qtd": item["prev"],
-            "corr_qtd": item["corr"],
+            "mes_nome": nome_fmt,
+            "prev_qtd": info["prev_qtd"],
+            "corr_qtd": info["corr_qtd"],
         })
 
     mes_sel = request.args.get("mes", "geral")
-    if mes_sel != "geral":
-        ordens_filtradas = [
-            o for o in ordens_fin if chave_mes_os(o) == mes_sel
-        ]
-    else:
-        ordens_filtradas = ordens_fin
+    if mes_sel != "geral" and mes_sel not in agrupado:
+        mes_sel = "geral"
+
+    ordens_filtradas = [
+        o for o in ordens_fin if mes_sel == "geral" or chave_mes_os(o) == mes_sel
+    ]
+    dados_func = {
+        f["valor"]: {
+            "nome": f["nome"],
+            "funcao": f["funcao"],
+            "icone": f["icone"],
+            "equipe": f["equipe"],
+            "turno": f["turno"],
+            "horas": 0.0,
+            "qtd_os": 0,
+            "dias": set(),
+        }
+        for f in FUNCIONARIOS_EQUIPE
+    }
+    for o in ordens_filtradas:
+        if not o.funcionarios:
+            continue
+        nomes_os = [x.strip() for x in o.funcionarios.split(",") if x.strip()]
+        if not nomes_os:
+            continue
+        rateio = (o.horas_trabalhadas or 0.0) / len(nomes_os)
+        dia_ref = (
+            (o.finalizacao or o.abertura or "").split(" ")[0]
+            or f"os-{o.id}"
+        )
+        for nome in nomes_os:
+            chave_func = nome
+            if chave_func == "Jefferson":
+                chave_func = "Jefferson (Eletricista)"
+            if chave_func in dados_func:
+                dados_func[chave_func]["horas"] += rateio
+                dados_func[chave_func]["qtd_os"] += 1
+                dados_func[chave_func]["dias"].add(dia_ref)
 
     funcionarios_indiv = []
-    for f_info in FUNCIONARIOS_EQUIPE:
-        valor_id = f_info["valor"]
-        nome_curto = f_info["nome"]
-        horas_totais = 0.0
-        qtd_os = 0
-        dias_unicos = set()
-
-        for o in ordens_filtradas:
-            lista_funcs = [
-                x.strip()
-                for x in (o.funcionarios or "").split(",")
-                if x.strip()
-            ]
-            # Compatibilidade com registros antigos salvos apenas como "Jefferson"
-            match_legado = (
-                nome_curto == "Jefferson"
-                and "Jefferson" in lista_funcs
-                and f_info["funcao"] == "Eletricista"
-            )
-            if valor_id in lista_funcs or match_legado:
-                qtd_os += 1
-                horas_totais += o.horas_trabalhadas or 0.0
-                for campo_dt in (o.finalizacao, o.abertura):
-                    try:
-                        dt_obj = datetime.strptime(campo_dt, FORMATO_DATA)
-                        dias_unicos.add(dt_obj.date())
-                        break
-                    except Exception:
-                        continue
-
-        qtd_dias = len(dias_unicos)
-        capacidade = qtd_dias * JORNADA_REFERENCIA
-        ef_indiv = (
-            round((horas_totais / capacidade) * 100, 1)
-            if capacidade > 0
-            else 0.0
-        )
-
+    for f in FUNCIONARIOS_EQUIPE:
+        v = f["valor"]
+        info = dados_func[v]
+        horas_tot = round(info["horas"], 2)
+        dias_trab = len(info["dias"])
+        horas_disp = (dias_trab * JORNADA_REFERENCIA) if dias_trab > 0 else 0.0
+        efic = round((horas_tot / horas_disp) * 100, 1) if horas_disp > 0 else 0.0
         funcionarios_indiv.append({
-            "nome": f_info["nome"],
-            "funcao": f_info["funcao"],
-            "icone": f_info["icone"],
-            "equipe": f_info["equipe"],
-            "turno": f_info["turno"],
-            "horas_totais": round(horas_totais, 2),
-            "tempo_str": horas_decimais_para_hhmm(horas_totais),
-            "qtd_os": qtd_os,
-            "dias": qtd_dias,
-            "eficiencia": ef_indiv,
-            "eficiencia_clamp": min(100, ef_indiv),
+            "nome": info["nome"],
+            "funcao": info["funcao"],
+            "icone": info["icone"],
+            "equipe": info["equipe"],
+            "turno": info["turno"],
+            "tempo_str": horas_decimais_para_hhmm(horas_tot),
+            "qtd_os": info["qtd_os"],
+            "dias": dias_trab,
+            "eficiencia": efic,
+            "eficiencia_clamp": min(100, int(round(efic))),
         })
 
-    logs = (
-        LogAuditoria.query.order_by(LogAuditoria.id.desc()).limit(60).all()
-    )
+    logs = LogAuditoria.query.order_by(LogAuditoria.id.desc()).limit(50).all()
     tamanho_db = (
         round(os.path.getsize(DB_PATH) / 1024, 1)
-        if not IS_POSTGRES and os.path.exists(DB_PATH)
+        if os.path.exists(DB_PATH)
         else 0
     )
-    ultimo_os_id = db.session.query(db.func.max(OrdemServico.id)).scalar() or 0
     resumo_banco = {
         "ordens": OrdemServico.query.count(),
         "estoque": total_pecas,
         "maquinas": len(maquinas),
-        "planos": total_planos,
-        "compras": total_sc,
+        "planos": len(planos),
+        "compras": len(compras),
     }
 
     return renderizar(
@@ -5044,29 +5097,33 @@ def central_gestao():
         mapa_estoque=mapa_estoque,
         maquinas=maquinas,
         planos=planos,
-        total_planos=total_planos,
-        agendados=agendados,
-        atrasados=atrasados,
         arquivos_pcm=arquivos_pcm,
+        total_planos=len(planos),
+        atrasados=atrasados,
+        agendados=len(planos) - atrasados,
         compras=compras,
-        total_sc=total_sc,
-        emergenciais=emergenciais,
-        programadas=programadas,
-        reposicao=reposicao,
+        total_sc=len(compras),
+        emergenciais=sum(
+            1 for c in compras if c.tipo_sc == "S.C. Emergencial"
+        ),
+        programadas=sum(1 for c in compras if c.tipo_sc == "S.C. Programada"),
+        reposicao=sum(
+            1 for c in compras if c.tipo_sc == "S.C. Reposição / Estoque"
+        ),
         proxima_sc=gerar_numero_sc(),
         hoje=hoje_iso(),
         centros_custo_opcoes=CENTROS_CUSTO_OFICIAIS,
         repor_item=repor_item,
-        total_fin=total_fin,
+        dados_tabela=dados_tabela,
         total_preventiva=total_preventiva,
         total_corretiva=total_corretiva,
+        total_fin=total_fin,
         pct_geral_prev=pct_geral_prev,
+        total_meses=len(dados_tabela),
         mttr_str=mttr_str,
         mtbf_str=mtbf_str,
         mtbf_maquinas=mtbf_maquinas,
-        dados_tabela=dados_tabela,
-        total_meses=len(dados_tabela),
-        meses=meses_lista,
+        meses=meses,
         mes_sel=mes_sel,
         funcionarios_indiv=funcionarios_indiv,
         logs=logs,
@@ -5078,70 +5135,71 @@ def central_gestao():
 
 
 # ==============================================================================
-# ROTAS DE ESTOQUE, SPARE PARTS, PCM, COMPRAS & GOVERNANÇA
+# ROTAS DE ESTOQUE & SPARE PARTS
 # ==============================================================================
 @app.route("/estoque/cadastrar", methods=["POST"])
 @requer_login
 def cadastrar_peca():
     codigo = request.form.get("codigo", "").strip().upper()
     nome = request.form.get("nome", "").strip()
+    categoria = request.form.get("categoria", "").strip() or "Geral"
+    localizacao = request.form.get("localizacao", "").strip()
     if not codigo or not nome:
-        flash("Preencha o Código e o Nome da Peça.")
+        flash("Código e Nome da peça são obrigatórios.")
         return redirect(url_for("central_gestao", tab="estoque"))
     try:
-        quantidade = max(0, int(request.form.get("quantidade", 0)))
-        estoque_minimo = max(1, int(request.form.get("estoque_minimo", 2)))
+        qtd = max(0, int(request.form.get("quantidade", 0)))
+        minimo = max(1, int(request.form.get("estoque_minimo", 2)))
     except ValueError:
-        flash("Valores inválidos.")
+        flash("Quantidade e estoque mínimo devem ser números inteiros.")
         return redirect(url_for("central_gestao", tab="estoque"))
 
     with estoque_lock:
         if ItemEstoque.query.filter_by(codigo=codigo).first():
             flash(f"Já existe uma peça com o código {codigo}.")
             return redirect(url_for("central_gestao", tab="estoque"))
-        peca = ItemEstoque(
-            codigo=codigo[:50],
-            nome=nome[:150],
-            categoria=request.form.get("categoria", "").strip()[:100]
-            or "Geral",
-            localizacao=request.form.get("localizacao", "").strip()[:100],
-            quantidade=quantidade,
-            estoque_minimo=estoque_minimo,
-            ultima_atualizacao=agora_formatado(),
+        agora = agora_formatado()
+        db.session.add(
+            ItemEstoque(
+                codigo=codigo,
+                nome=nome,
+                categoria=categoria,
+                localizacao=localizacao,
+                quantidade=qtd,
+                estoque_minimo=minimo,
+                ultima_atualizacao=agora,
+            )
         )
-        db.session.add(peca)
-        if quantidade > 0:
+        if qtd > 0:
             db.session.add(
                 HistoricoMovimentacao(
-                    peca_codigo=codigo[:50],
-                    peca_nome=nome[:150],
+                    peca_codigo=codigo,
+                    peca_nome=nome,
                     tipo="Entrada",
-                    quantidade=quantidade,
+                    quantidade=qtd,
                     solicitante="Cadastro Inicial",
-                    data_hora=agora_formatado(),
+                    data_hora=agora,
                 )
             )
         db.session.commit()
-        registrar_auditoria(
-            "Estoque",
-            "Cadastro Peça",
-            f"SKU {codigo} - {nome} (Qtd: {quantidade})",
-        )
-        flash(f"Peça '{nome}' cadastrada com sucesso.")
+    registrar_auditoria("Estoque", "Cadastro Peça", f"{codigo} - {nome}")
+    flash(f"Peça {codigo} cadastrada!")
     return redirect(url_for("central_gestao", tab="estoque"))
 
 
 @app.route("/estoque/movimentar/<int:id>", methods=["POST"])
 @requer_login
 def movimentar_estoque(id):
-    tipo = request.form.get("tipo", "Retirada")
+    tipo = request.form.get("tipo", "")
     solicitante = request.form.get("solicitante", "").strip()
+    if tipo not in ("Entrada", "Retirada"):
+        return redirect(url_for("central_gestao", tab="estoque"))
     try:
         qtd = int(request.form.get("qtd", 0))
     except ValueError:
         qtd = 0
-    if qtd <= 0:
-        flash("Informe quantidade maior que zero.")
+    if qtd <= 0 or (tipo == "Retirada" and not solicitante):
+        flash("Dados de movimentação inválidos.")
         return redirect(url_for("central_gestao", tab="estoque"))
 
     with estoque_lock:
@@ -5149,57 +5207,56 @@ def movimentar_estoque(id):
         if not peca:
             return redirect(url_for("central_gestao", tab="estoque"))
         if tipo == "Retirada":
-            if peca.quantidade < qtd:
-                flash(f"Saldo insuficiente ({peca.quantidade}).")
+            if qtd > peca.quantidade:
+                flash(
+                    f"Erro: Saldo insuficiente ({peca.quantidade} disponíveis)."
+                )
                 return redirect(url_for("central_gestao", tab="estoque"))
             peca.quantidade -= qtd
-            origem = solicitante[:100]
         else:
             peca.quantidade += qtd
-            origem = solicitante[:100] or "Reposição de Estoque"
-        peca.ultima_atualizacao = agora_formatado()
+        agora = agora_formatado()
+        peca.ultima_atualizacao = agora
         db.session.add(
             HistoricoMovimentacao(
                 peca_codigo=peca.codigo,
                 peca_nome=peca.nome,
                 tipo=tipo,
                 quantidade=qtd,
-                solicitante=origem,
-                data_hora=agora_formatado(),
+                solicitante=solicitante or "Reposição",
+                data_hora=agora,
             )
         )
         db.session.commit()
-        registrar_auditoria(
-            "Estoque", tipo, f"{qtd}x {peca.codigo} ({origem})"
-        )
-        flash(f"{tipo} de {qtd} unidade(s) registrada.")
+    registrar_auditoria(
+        "Estoque", f"Movimentação ({tipo})", f"{peca.codigo}: {qtd} un."
+    )
+    flash(f"{tipo} de {qtd}x {peca.codigo} registrada!")
     return redirect(url_for("central_gestao", tab="estoque"))
 
 
 @app.route("/estoque/editar/<int:id>", methods=["POST"])
 @requer_login
 def editar_peca(id):
-    peca = db.session.get(ItemEstoque, id)
-    if not peca:
-        return redirect(url_for("central_gestao", tab="estoque"))
     codigo = request.form.get("codigo", "").strip().upper()
     nome = request.form.get("nome", "").strip()
+    categoria = request.form.get("categoria", "").strip() or "Geral"
+    localizacao = request.form.get("localizacao", "").strip()
     try:
-        estoque_minimo = max(1, int(request.form.get("estoque_minimo", 2)))
+        minimo = max(1, int(request.form.get("estoque_minimo", 2)))
     except ValueError:
-        return redirect(url_for("central_gestao", tab="estoque"))
-
-    peca.codigo = codigo[:50]
-    peca.nome = nome[:150]
-    peca.categoria = (
-        request.form.get("categoria", "").strip()[:100] or "Geral"
-    )
-    peca.localizacao = request.form.get("localizacao", "").strip()[:100]
-    peca.estoque_minimo = estoque_minimo
-    peca.ultima_atualizacao = agora_formatado()
-    db.session.commit()
-    registrar_auditoria("Estoque", "Edição Peça", f"SKU {codigo} atualizado")
-    flash(f"Peça '{peca.nome}' atualizada.")
+        minimo = 2
+    with estoque_lock:
+        peca = db.session.get(ItemEstoque, id)
+        if peca and codigo and nome:
+            peca.codigo = codigo
+            peca.nome = nome
+            peca.categoria = categoria
+            peca.localizacao = localizacao
+            peca.estoque_minimo = minimo
+            peca.ultima_atualizacao = agora_formatado()
+            db.session.commit()
+    flash(f"Peça {codigo} atualizada!")
     return redirect(url_for("central_gestao", tab="estoque"))
 
 
@@ -5208,25 +5265,23 @@ def editar_peca(id):
 def excluir_peca(id):
     peca = db.session.get(ItemEstoque, id)
     if peca:
-        cod = peca.codigo
         db.session.delete(peca)
         db.session.commit()
-        registrar_auditoria("Estoque", "Exclusão Peça", f"SKU {cod} removido")
-        flash(f"Peça '{peca.nome}' excluída.")
+        flash("Peça excluída do estoque.")
     return redirect(url_for("central_gestao", tab="estoque"))
 
 
 @app.route("/estoque/excel")
 @requer_login
 def excel_estoque():
-    pecas = ItemEstoque.query.order_by(ItemEstoque.nome.asc()).all()
-    dados = [
+    pecas = ItemEstoque.query.order_by(ItemEstoque.id.desc()).all()
+    df = pd.DataFrame([
         {
             "Código": p.codigo,
             "Peça": p.nome,
-            "Categoria": p.categoria or "",
-            "Localização": p.localizacao or "",
-            "Saldo Atual": p.quantidade,
+            "Categoria": p.categoria,
+            "Localização": p.localizacao,
+            "Quantidade Atual": p.quantidade,
             "Estoque Mínimo": p.estoque_minimo,
             "Status": (
                 "Baixo Estoque"
@@ -5236,313 +5291,152 @@ def excel_estoque():
             "Última Atualização": p.ultima_atualizacao,
         }
         for p in pecas
-    ]
+    ])
     return gerar_excel(
-        pd.DataFrame(dados),
-        "Estoque",
-        "estoque_manutencao",
-        coluna_status="Status",
+        df, "Estoque_Manutencao", "estoque_manutencao", coluna_status="Status"
     )
 
 
-@app.route("/spare-parts/cadastrar-maquina", methods=["POST"])
+@app.route("/spare-parts/cadastrar", methods=["POST"])
 @requer_login
 def cadastrar_maquina_spare():
     maquina = request.form.get("maquina", "").strip()
     modelo = request.form.get("modelo", "").strip()
+    setor = request.form.get("setor", "").strip()
+    pecas = request.form.get("pecas_necessarias", "").strip()
     if maquina and modelo:
         db.session.add(
             MaquinaSpare(
-                maquina=maquina[:150],
-                modelo=modelo[:100],
-                setor=request.form.get("setor", "").strip()[:100],
-                pecas_necessarias=request.form.get(
-                    "pecas_necessarias", ""
-                ).strip(),
+                maquina=maquina,
+                modelo=modelo,
+                setor=setor,
+                pecas_necessarias=pecas,
             )
         )
         db.session.commit()
         registrar_auditoria(
             "Spare Parts", "Cadastro Máquina", f"{maquina} ({modelo})"
         )
-        flash(f"Equipamento '{maquina}' cadastrado!")
+        flash("Equipamento cadastrado!")
     return redirect(url_for("central_gestao", tab="spare"))
 
 
-@app.route("/spare-parts/editar-maquina/<int:id>", methods=["POST"])
+@app.route("/spare-parts/editar/<int:id>", methods=["POST"])
 @requer_login
 def editar_maquina_spare(id):
-    maq = db.session.get(MaquinaSpare, id)
-    if not maq:
+    m = db.session.get(MaquinaSpare, id)
+    if not m:
         flash("Equipamento não encontrado.")
         return redirect(url_for("central_gestao", tab="spare"))
 
     maquina = request.form.get("maquina", "").strip()
     modelo = request.form.get("modelo", "").strip()
+    setor = request.form.get("setor", "").strip()
+    pecas_necessarias = request.form.get("pecas_necessarias", "").strip()
+
     if not maquina or not modelo:
-        flash("Preencha o nome da máquina e o modelo.")
+        flash("Os campos Máquina e Modelo são obrigatórios.")
         return redirect(url_for("central_gestao", tab="spare"))
 
-    maq.maquina = maquina[:150]
-    maq.modelo = modelo[:100]
-    maq.setor = request.form.get("setor", "").strip()[:100]
-    maq.pecas_necessarias = request.form.get("pecas_necessarias", "").strip()
+    m.maquina = maquina[:150]
+    m.modelo = modelo[:100]
+    m.setor = setor[:100]
+    m.pecas_necessarias = pecas_necessarias
     db.session.commit()
     registrar_auditoria(
-        "Spare Parts", "Edição Máquina", f"{maq.maquina} ({maq.modelo})"
+        "Spare Parts", "Edição Máquina", f"{m.maquina} ({m.modelo})"
     )
-    flash(f"Equipamento '{maq.maquina}' atualizado com sucesso!")
+    flash(f"Equipamento '{m.maquina}' atualizado com sucesso!")
     return redirect(url_for("central_gestao", tab="spare"))
 
 
-@app.route("/spare-parts/adicionar-peca/<int:id>", methods=["POST"])
+@app.route("/spare-parts/excluir/<int:id>", methods=["POST"])
+@requer_login
+def excluir_maquina_spare(id):
+    m = db.session.get(MaquinaSpare, id)
+    if m:
+        db.session.delete(m)
+        db.session.commit()
+        flash("Equipamento excluído.")
+    return redirect(url_for("central_gestao", tab="spare"))
+
+
+@app.route("/spare-parts/peca/adicionar/<int:id>", methods=["POST"])
 @requer_login
 def adicionar_peca_spare(id):
-    maq = db.session.get(MaquinaSpare, id)
+    m = db.session.get(MaquinaSpare, id)
     nome_peca = request.form.get("nome_peca", "").strip()
-    if maq and nome_peca:
-        try:
-            qtd = max(1, int(request.form.get("quantidade", 1)))
-        except ValueError:
-            qtd = 1
+    codigo_peca = request.form.get("codigo_peca", "").strip().upper()
+    observacao = request.form.get("observacao", "").strip()
+    try:
+        qtd = max(1, int(request.form.get("quantidade", 1)))
+    except ValueError:
+        qtd = 1
+    if m and nome_peca:
         db.session.add(
             PecaSpare(
-                maquina_spare_id=maq.id,
-                nome_peca=nome_peca[:150],
-                codigo_peca=request.form.get("codigo_peca", "")
-                .strip()
-                .upper()[:50],
+                maquina_spare_id=m.id,
+                nome_peca=nome_peca,
+                codigo_peca=codigo_peca,
                 quantidade=qtd,
-                observacao=request.form.get("observacao", "").strip()[:200],
+                observacao=observacao,
             )
         )
         db.session.commit()
-        flash(f"Peça '{nome_peca}' vinculada!")
+        flash("Peça vinculada à máquina!")
     return redirect(url_for("central_gestao", tab="spare"))
 
 
-@app.route("/spare-parts/excluir-peca/<int:id>", methods=["POST"])
+@app.route("/spare-parts/peca/excluir/<int:id>", methods=["POST"])
 @requer_login
 def excluir_peca_spare(id):
-    peca = db.session.get(PecaSpare, id)
-    if peca:
-        db.session.delete(peca)
+    p = db.session.get(PecaSpare, id)
+    if p:
+        db.session.delete(p)
         db.session.commit()
         flash("Peça removida.")
     return redirect(url_for("central_gestao", tab="spare"))
 
 
-@app.route("/spare-parts/excluir-maquina/<int:id>", methods=["POST"])
-@requer_login
-def excluir_maquina_spare(id):
-    maq = db.session.get(MaquinaSpare, id)
-    if maq:
-        db.session.delete(maq)
-        db.session.commit()
-        flash("Máquina excluída.")
-    return redirect(url_for("central_gestao", tab="spare"))
-
-
-@app.route("/spare-parts/etiquetas")
+@app.route("/spare-parts/qrcodes")
 @requer_login
 def etiquetas_qrcode():
     maquinas = MaquinaSpare.query.order_by(MaquinaSpare.maquina.asc()).all()
-    return renderizar(HTML_QRCODES, maquinas=maquinas)
+    return render_template_string(HTML_QRCODES, maquinas=maquinas)
 
 
+# ==============================================================================
+# ROTAS DE PCM (PLANEJAMENTO E CONTROLE DA MANUTENÇÃO)
+# ==============================================================================
 @app.route("/pcm/cadastrar", methods=["POST"])
 @requer_login
 def cadastrar_plano_pcm():
     maquina = request.form.get("maquina", "").strip()
+    codigo = request.form.get("codigo_maquina", "").strip().upper()
+    setor = request.form.get("setor", "").strip()
     atividade = request.form.get("atividade", "").strip()
-    proxima = parse_data_br(request.form.get("proxima_execucao"))
-    if maquina and atividade and proxima:
-        freq = request.form.get("frequencia", "Mensal")
-        if freq not in FREQUENCIA_PCM:
-            freq = "Mensal"
+    frequencia = request.form.get("frequencia", "Mensal")
+    responsavel = request.form.get("responsavel", "").strip()
+    proxima_raw = request.form.get("proxima_execucao", "").strip()
+    data = parse_data_br(proxima_raw)
+    if maquina and atividade and data:
         db.session.add(
             PlanoPreventivo(
-                maquina=maquina[:150],
-                codigo_maquina=request.form.get("codigo_maquina", "")
-                .strip()
-                .upper()[:50],
-                setor=request.form.get("setor", "").strip()[:100],
-                atividade=atividade[:2000],
-                frequencia=freq,
-                responsavel=request.form.get("responsavel", "").strip()[:100],
-                proxima_execucao=proxima.strftime("%d/%m/%Y"),
+                maquina=maquina,
+                codigo_maquina=codigo,
+                setor=setor,
+                atividade=atividade,
+                frequencia=frequencia,
+                responsavel=responsavel,
+                proxima_execucao=data.strftime("%d/%m/%Y"),
                 status="Agendado",
             )
         )
         db.session.commit()
         registrar_auditoria(
-            "PCM", "Novo Plano", f"Preventivo cadastrado para {maquina}"
+            "PCM", "Cadastro Plano", f"{maquina} ({frequencia})"
         )
-        flash("Plano preventivo registrado!")
-    return redirect(url_for("central_gestao", tab="pcm"))
-
-
-@app.route("/pcm/importar-excel", methods=["POST"])
-@requer_login
-def importar_excel_pcm():
-    arquivo = request.files.get("arquivo_excel")
-    if not arquivo or not (arquivo.filename or "").strip():
-        flash("Selecione um arquivo Excel (.xlsx ou .xls).")
-        return redirect(url_for("central_gestao", tab="pcm"))
-
-    nome_orig = os.path.basename(arquivo.filename).strip()
-    ext = os.path.splitext(nome_orig)[1].lower()
-    if ext not in EXTENSOES_PCM_EXCEL:
-        flash("Formato inválido. Envie apenas planilhas Excel (.xlsx ou .xls).")
-        return redirect(url_for("central_gestao", tab="pcm"))
-
-    conteudo = arquivo.read()
-    if not conteudo:
-        flash("O arquivo selecionado está vazio.")
-        return redirect(url_for("central_gestao", tab="pcm"))
-    if len(conteudo) > TAMANHO_MAX_PCM_EXCEL:
-        flash("O arquivo excede o limite de 25 MB.")
-        return redirect(url_for("central_gestao", tab="pcm"))
-
-    os.makedirs(PCM_FILES_DIR, exist_ok=True)
-    slug = re.sub(
-        r"[^A-Za-z0-9_-]", "_", os.path.splitext(nome_orig)[0]
-    )[:50]
-    nome_seguro = f"pcm_{slug}_{secrets.token_hex(5)}{ext}"
-    destino = os.path.join(PCM_FILES_DIR, nome_seguro)
-
-    try:
-        with open(destino, "wb") as f:
-            f.write(conteudo)
-
-        reg = ArquivoPCM(
-            nome_original=nome_orig[:200],
-            nome_arquivo=nome_seguro,
-            tamanho_kb=round(len(conteudo) / 1024, 1),
-            enviado_por="PCM",
-            data_envio=agora_formatado(),
-        )
-        db.session.add(reg)
-        db.session.commit()
-        registrar_auditoria(
-            "PCM",
-            "Arquivo Excel Salvo",
-            f"Planilha '{nome_orig}' arquivada no PCM",
-        )
-        flash(
-            f"Planilha '{nome_orig}' salva com sucesso para abertura no Excel!"
-        )
-    except Exception:
-        db.session.rollback()
-        if os.path.exists(destino):
-            try:
-                os.remove(destino)
-            except OSError:
-                pass
-        flash("Erro ao guardar a planilha Excel no PCM.")
-    return redirect(url_for("central_gestao", tab="pcm"))
-
-
-@app.route("/pcm/arquivo/<int:id>/abrir")
-@requer_login
-def abrir_arquivo_pcm(id):
-    reg = db.session.get(ArquivoPCM, id)
-    if not reg:
-        flash("Arquivo Excel não encontrado.")
-        return redirect(url_for("central_gestao", tab="pcm"))
-    nome_limpo = os.path.basename(reg.nome_arquivo)
-    caminho = os.path.join(PCM_FILES_DIR, nome_limpo)
-    if not os.path.isfile(caminho):
-        flash("O arquivo físico não foi encontrado no servidor.")
-        return redirect(url_for("central_gestao", tab="pcm"))
-    ext = os.path.splitext(nome_limpo)[1].lower()
-    mime = EXTENSOES_PCM_EXCEL.get(
-        ext,
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    )
-    return send_file(
-        caminho,
-        as_attachment=True,
-        download_name=reg.nome_original,
-        mimetype=mime,
-    )
-
-
-@app.route("/pcm/arquivo/<int:id>/excluir", methods=["POST"])
-@requer_login
-def excluir_arquivo_pcm(id):
-    reg = db.session.get(ArquivoPCM, id)
-    if reg:
-        nome_orig = reg.nome_original
-        caminho = os.path.join(
-            PCM_FILES_DIR, os.path.basename(reg.nome_arquivo)
-        )
-        db.session.delete(reg)
-        db.session.commit()
-        if os.path.exists(caminho):
-            try:
-                os.remove(caminho)
-            except OSError:
-                pass
-        registrar_auditoria(
-            "PCM", "Arquivo Excel Excluído", f"Planilha '{nome_orig}' removida"
-        )
-        flash(f"Arquivo '{nome_orig}' removido.")
-    return redirect(url_for("central_gestao", tab="pcm"))
-
-
-@app.route("/pcm/gerar-os/<int:id>", methods=["POST"])
-@requer_login
-def gerar_os_pcm(id):
-    plano = db.session.get(PlanoPreventivo, id)
-    if not plano:
-        return redirect(url_for("central_gestao", tab="pcm"))
-    with os_lock:
-        num = gerar_numero_os()
-        nova_os = OrdemServico(
-            numero_os=num,
-            solicitante="PCM Automático",
-            setor=f"{plano.maquina} ({plano.setor})"
-            if plano.setor
-            else plano.maquina,
-            titulo=f"Preventiva {plano.frequencia} - {plano.maquina}",
-            descricao=plano.atividade,
-            prioridade="Média",
-            responsavel=plano.responsavel or "Equipe PCM",
-            abertura=agora_formatado(),
-            status="Aberta",
-            tipo_manutencao="Preventiva",
-        )
-        db.session.add(nova_os)
-        db.session.commit()
-        registrar_auditoria(
-            "PCM",
-            "Geração O.S. Preventiva",
-            f"O.S. {num} gerada para {plano.maquina}",
-        )
-        flash(f"O.S. {num} gerada diretamente na fila de manutenção!")
-    return redirect(url_for("central_gestao", tab="pcm"))
-
-
-@app.route("/pcm/concluir/<int:id>", methods=["POST"])
-@requer_login
-def concluir_plano_pcm(id):
-    plano = db.session.get(PlanoPreventivo, id)
-    if plano:
-        base = parse_data_br(plano.proxima_execucao) or date.today()
-        plano.proxima_execucao = avancar_data(
-            max(base, date.today()), plano.frequencia
-        ).strftime("%d/%m/%Y")
-        plano.status = "Agendado"
-        db.session.commit()
-        registrar_auditoria(
-            "PCM",
-            "Ciclo Concluído",
-            f"{plano.maquina} reagendada para {plano.proxima_execucao}",
-        )
-        flash(
-            f"Preventivo concluído! Próxima data: {plano.proxima_execucao}."
-        )
+        flash("Plano preventivo cadastrado!")
     return redirect(url_for("central_gestao", tab="pcm"))
 
 
@@ -5551,21 +5445,71 @@ def concluir_plano_pcm(id):
 def editar_plano_pcm(id):
     plano = db.session.get(PlanoPreventivo, id)
     if plano:
-        proxima = parse_data_br(request.form.get("proxima_execucao"))
-        if proxima:
-            plano.maquina = request.form.get("maquina", "").strip()[:150]
-            plano.codigo_maquina = (
-                request.form.get("codigo_maquina", "").strip().upper()[:50]
+        plano.maquina = request.form.get("maquina", plano.maquina).strip()
+        plano.codigo_maquina = (
+            request.form.get("codigo_maquina", "").strip().upper()
+        )
+        plano.setor = request.form.get("setor", "").strip()
+        plano.frequencia = request.form.get("frequencia", plano.frequencia)
+        plano.responsavel = request.form.get("responsavel", "").strip()
+        plano.atividade = request.form.get("atividade", plano.atividade).strip()
+        dt = parse_data_br(request.form.get("proxima_execucao", ""))
+        if dt:
+            plano.proxima_execucao = dt.strftime("%d/%m/%Y")
+        db.session.commit()
+        flash("Plano preventivo atualizado!")
+    return redirect(url_for("central_gestao", tab="pcm"))
+
+
+@app.route("/pcm/concluir/<int:id>", methods=["POST"])
+@requer_login
+def concluir_plano_pcm(id):
+    plano = db.session.get(PlanoPreventivo, id)
+    if plano:
+        proxima = avancar_data(date.today(), plano.frequencia)
+        plano.proxima_execucao = proxima.strftime("%d/%m/%Y")
+        plano.status = "Agendado"
+        db.session.commit()
+        registrar_auditoria(
+            "PCM",
+            "Ciclo Concluído",
+            f"{plano.maquina} -> Próxima {plano.proxima_execucao}",
+        )
+        flash(
+            f"Preventiva concluída! Próxima data: {plano.proxima_execucao}"
+        )
+    return redirect(url_for("central_gestao", tab="pcm"))
+
+
+@app.route("/pcm/gerar-os/<int:id>", methods=["POST"])
+@requer_login
+def gerar_os_pcm(id):
+    plano = db.session.get(PlanoPreventivo, id)
+    if plano:
+        with os_lock:
+            nova = OrdemServico(
+                numero_os=gerar_numero_os(),
+                solicitante="PCM Automático",
+                setor=f"{plano.maquina} ({plano.codigo_maquina})"
+                if plano.codigo_maquina
+                else plano.maquina,
+                titulo=f"[PREVENTIVA {plano.frequencia.upper()}]"
+                f" {plano.atividade[:120]}",
+                descricao=plano.atividade,
+                prioridade="Média",
+                responsavel=plano.responsavel or "Equipe Manutenção",
+                abertura=agora_formatado(),
+                status="Aberta",
+                tipo_manutencao="Preventiva",
             )
-            plano.setor = request.form.get("setor", "").strip()[:100]
-            plano.frequencia = request.form.get("frequencia", "Mensal")
-            plano.responsavel = request.form.get("responsavel", "").strip()[
-                :100
-            ]
-            plano.atividade = request.form.get("atividade", "").strip()[:2000]
-            plano.proxima_execucao = proxima.strftime("%d/%m/%Y")
+            db.session.add(nova)
             db.session.commit()
-            flash("Planejamento atualizado!")
+        registrar_auditoria(
+            "PCM",
+            "Gerou O.S.",
+            f"O.S. {nova.numero_os} a partir do plano {plano.maquina}",
+        )
+        flash(f"Ordem de Serviço {nova.numero_os} gerada com sucesso!")
     return redirect(url_for("central_gestao", tab="pcm"))
 
 
@@ -5580,93 +5524,194 @@ def excluir_plano_pcm(id):
     return redirect(url_for("central_gestao", tab="pcm"))
 
 
-@app.route("/pcm/excel")
+@app.route("/pcm/importar-excel", methods=["POST"])
 @requer_login
-def excel_pcm():
-    planos = PlanoPreventivo.query.all()
-    hoje = date.today()
-    dados = [
-        {
-            "Máquina": p.maquina,
-            "Tag": p.codigo_maquina or "",
-            "Setor": p.setor or "",
-            "Frequência": p.frequencia,
-            "Próxima Execução": p.proxima_execucao,
-            "Responsável": p.responsavel or "",
-            "Status": status_plano(p, hoje),
-            "Roteiro": p.atividade,
-        }
-        for p in planos
-    ]
-    return gerar_excel(
-        pd.DataFrame(dados), "PCM", "cronograma_pcm", coluna_status="Status"
+def importar_excel_pcm():
+    arquivo = request.files.get("arquivo_excel")
+    if not arquivo or not arquivo.filename:
+        flash("Selecione um arquivo Excel (.xlsx ou .xls) para guardar.")
+        return redirect(url_for("central_gestao", tab="pcm"))
+
+    nome_orig = os.path.basename(arquivo.filename).strip()
+    ext = os.path.splitext(nome_orig)[1].lower()
+    if ext not in EXTENSOES_PCM_EXCEL:
+        flash("Formato inválido. Envie uma planilha Excel (.xlsx ou .xls).")
+        return redirect(url_for("central_gestao", tab="pcm"))
+
+    conteudo = arquivo.read()
+    if not conteudo:
+        flash("O arquivo Excel enviado está vazio.")
+        return redirect(url_for("central_gestao", tab="pcm"))
+    if len(conteudo) > TAMANHO_MAX_PCM_EXCEL:
+        flash("O arquivo Excel excede o limite de 25 MB.")
+        return redirect(url_for("central_gestao", tab="pcm"))
+
+    os.makedirs(PCM_FILES_DIR, exist_ok=True)
+    nome_seguro = f"pcm_{datetime.now():%Y%m%d_%H%M%S}_{secrets.token_hex(4)}{ext}"
+    destino = os.path.join(PCM_FILES_DIR, nome_seguro)
+    with open(destino, "wb") as f:
+        f.write(conteudo)
+
+    tamanho_kb = round(len(conteudo) / 1024, 1)
+    db.session.add(
+        ArquivoPCM(
+            nome_original=nome_orig[:200],
+            nome_arquivo=nome_seguro,
+            tamanho_kb=tamanho_kb,
+            enviado_por="PCM",
+            data_envio=agora_formatado(),
+        )
+    )
+    db.session.commit()
+    registrar_auditoria(
+        "PCM",
+        "Arquivo Excel Salvo",
+        f"{nome_orig} ({tamanho_kb} KB)",
+    )
+    flash(f"Arquivo Excel '{nome_orig}' salvo no PCM!")
+    return redirect(url_for("central_gestao", tab="pcm"))
+
+
+@app.route("/pcm/arquivo/<int:id>")
+@requer_login
+def abrir_arquivo_pcm(id):
+    arq = db.session.get(ArquivoPCM, id)
+    if not arq:
+        flash("Arquivo Excel não encontrado.")
+        return redirect(url_for("central_gestao", tab="pcm"))
+    nome_limpo = os.path.basename(arq.nome_arquivo)
+    caminho = os.path.join(PCM_FILES_DIR, nome_limpo)
+    if not os.path.isfile(caminho):
+        flash("O arquivo físico não foi encontrado no servidor.")
+        return redirect(url_for("central_gestao", tab="pcm"))
+    ext = os.path.splitext(nome_limpo)[1].lower()
+    mime = EXTENSOES_PCM_EXCEL.get(ext, "application/octet-stream")
+    return send_file(
+        caminho,
+        as_attachment=True,
+        download_name=arq.nome_original,
+        mimetype=mime,
     )
 
 
+@app.route("/pcm/arquivo/excluir/<int:id>", methods=["POST"])
+@requer_login
+def excluir_arquivo_pcm(id):
+    arq = db.session.get(ArquivoPCM, id)
+    if arq:
+        caminho = os.path.join(PCM_FILES_DIR, os.path.basename(arq.nome_arquivo))
+        if os.path.exists(caminho):
+            try:
+                os.remove(caminho)
+            except OSError:
+                pass
+        nome = arq.nome_original
+        db.session.delete(arq)
+        db.session.commit()
+        registrar_auditoria("PCM", "Arquivo Excel Excluído", nome)
+        flash(f"Arquivo '{nome}' removido do PCM.")
+    return redirect(url_for("central_gestao", tab="pcm"))
+
+
+@app.route("/pcm/excel")
+@requer_login
+def excel_pcm():
+    planos = PlanoPreventivo.query.order_by(PlanoPreventivo.id.desc()).all()
+    hoje = date.today()
+    df = pd.DataFrame([
+        {
+            "Máquina": p.maquina,
+            "Tag": p.codigo_maquina,
+            "Setor": p.setor,
+            "Atividade": p.atividade,
+            "Frequência": p.frequencia,
+            "Responsável": p.responsavel,
+            "Próxima Execução": p.proxima_execucao,
+            "Status": status_plano(p, hoje),
+        }
+        for p in planos
+    ])
+    return gerar_excel(
+        df, "Planejamento_PCM", "planejamento_pcm", coluna_status="Status"
+    )
+
+
+# ==============================================================================
+# ROTAS DE COMPRAS (S.C.)
+# ==============================================================================
 @app.route("/compras/cadastrar", methods=["POST"])
 @requer_login
 def cadastrar_compras():
+    numero_sc_form = request.form.get("numero_sc", "").strip()
+    tipo_sc = request.form.get("tipo_sc", "S.C. Emergencial").strip()
     solicitante = request.form.get("solicitante", "").strip()
+    setor_solicitante = request.form.get("setor_solicitante", "").strip()
+    responsaveis_duvidas = request.form.get("responsaveis_duvidas", "").strip()
+    centro_custo = request.form.get("centro_custo", "").strip()
     objeto_solicitacao = request.form.get("objeto_solicitacao", "").strip()
+    data_raw = request.form.get("data_solicitacao", "").strip()
+    dt = parse_data_br(data_raw)
+
     descritivos = request.form.getlist("descritivo_material[]")
     quantidades = request.form.getlist("quantidade[]")
     unidades = request.form.getlist("unidade[]")
     links = request.form.getlist("link_referencia[]")
 
-    if not solicitante or not objeto_solicitacao or not descritivos:
-        flash("Preencha todos os campos obrigatórios da S.C.")
+    itens_validos = []
+    for idx, desc in enumerate(descritivos):
+        d = desc.strip()
+        if not d:
+            continue
+        try:
+            q = max(1, int(quantidades[idx]))
+        except (ValueError, IndexError):
+            q = 1
+        u = unidades[idx].strip() if idx < len(unidades) else "Un"
+        lk = links[idx].strip() if idx < len(links) else ""
+        itens_validos.append({
+            "descritivo": d,
+            "quantidade": q,
+            "unidade": u,
+            "link_referencia": lk,
+        })
+
+    if not solicitante or not objeto_solicitacao or not itens_validos:
+        flash("Preencha solicitante, objeto e pelo menos 1 item válido.")
         return redirect(url_for("central_gestao", tab="compras"))
 
-    tipo_sc = request.form.get("tipo_sc", "S.C. Emergencial").strip()
-    if tipo_sc not in TIPOS_SC_VALIDOS:
-        tipo_sc = "S.C. Emergencial"
-    dt = parse_data_br(request.form.get("data_solicitacao")) or date.today()
-
     with sc_lock:
-        num_sc = (
-            request.form.get("numero_sc", "").strip() or gerar_numero_sc()
-        )
         nova_sc = SolicitacaoCompra(
-            numero_sc=num_sc[:100],
-            tipo_sc=tipo_sc,
-            solicitante=solicitante[:100],
-            setor_solicitante=request.form.get(
-                "setor_solicitante", "Manutenção"
-            ).strip()[:100],
-            responsaveis_duvidas=request.form.get(
-                "responsaveis_duvidas", ""
-            ).strip()[:150],
-            centro_custo=request.form.get("centro_custo", "").strip()[:150],
-            objeto_solicitacao=objeto_solicitacao[:250],
-            data_solicitacao=dt.strftime("%d/%m/%Y"),
+            numero_sc=numero_sc_form if numero_sc_form else gerar_numero_sc(),
+            tipo_sc=tipo_sc
+            if tipo_sc in TIPOS_SC_VALIDOS
+            else "S.C. Emergencial",
+            solicitante=solicitante,
+            setor_solicitante=setor_solicitante,
+            responsaveis_duvidas=responsaveis_duvidas,
+            centro_custo=centro_custo,
+            objeto_solicitacao=objeto_solicitacao,
+            data_solicitacao=dt.strftime("%d/%m/%Y")
+            if dt
+            else date.today().strftime("%d/%m/%Y"),
             status_aprovacao="Aguardando Aprovação",
         )
-        for i in range(len(descritivos)):
-            desc = descritivos[i].strip()
-            if not desc:
-                continue
-            try:
-                q = max(1, int(quantidades[i]))
-            except (ValueError, IndexError):
-                q = 1
-            unid = unidades[i].strip() if i < len(unidades) else "Un"
-            lnk = links[i].strip() if i < len(links) else ""
-            nova_sc.itens.append(
+        db.session.add(nova_sc)
+        db.session.flush()
+        for it in itens_validos:
+            db.session.add(
                 ItemSolicitacaoCompra(
-                    descritivo=desc,
-                    quantidade=q,
-                    unidade=unid,
-                    link_referencia=lnk,
+                    solicitacao_id=nova_sc.id,
+                    descritivo=it["descritivo"],
+                    quantidade=it["quantidade"],
+                    unidade=it["unidade"],
+                    link_referencia=it["link_referencia"],
                 )
             )
-        db.session.add(nova_sc)
         db.session.commit()
-        registrar_auditoria(
-            "Compras",
-            "Nova S.C.",
-            f"{num_sc} registrada por {solicitante} ({tipo_sc})",
-        )
-        flash(f"Solicitação {num_sc} registrada com sucesso!")
+    registrar_auditoria(
+        "Compras", "Cadastro S.C.", f"{nova_sc.numero_sc} - {objeto_solicitacao}"
+    )
+    flash(f"Solicitação {nova_sc.numero_sc} registrada!")
     return redirect(url_for("central_gestao", tab="compras"))
 
 
@@ -5674,19 +5719,15 @@ def cadastrar_compras():
 @requer_login
 def atualizar_status_sc(id):
     sc = db.session.get(SolicitacaoCompra, id)
-    if not sc:
-        return jsonify({"ok": False, "erro": "Não encontrada"}), 404
     novo_status = request.form.get("status_aprovacao", "").strip()
-    if novo_status not in STATUS_SC_VALIDOS:
-        return jsonify({"ok": False, "erro": "Status inválido"}), 400
-    sc.status_aprovacao = novo_status
-    db.session.commit()
-    registrar_auditoria(
-        "Compras",
-        "Status S.C.",
-        f"{sc.numero_sc} alterada para {novo_status}",
-    )
-    return jsonify({"ok": True})
+    if sc and novo_status in STATUS_SC_VALIDOS:
+        sc.status_aprovacao = novo_status
+        db.session.commit()
+        registrar_auditoria(
+            "Compras", "Status S.C.", f"{sc.numero_sc} -> {novo_status}"
+        )
+        return jsonify({"ok": True})
+    return jsonify({"ok": False, "erro": "Inválido"}), 400
 
 
 @app.route("/compras/imprimir/<int:id>")
@@ -5695,7 +5736,7 @@ def imprimir_sc(id):
     sc = db.session.get(SolicitacaoCompra, id)
     if not sc:
         return "S.C. não encontrada", 404
-    return renderizar(HTML_IMPRESSAO_SC, sc=sc)
+    return render_template_string(HTML_IMPRESSAO_SC, sc=sc)
 
 
 @app.route("/compras/excluir/<int:id>", methods=["POST"])
@@ -5703,13 +5744,9 @@ def imprimir_sc(id):
 def excluir_compras(id):
     sc = db.session.get(SolicitacaoCompra, id)
     if sc:
-        num = sc.numero_sc
         db.session.delete(sc)
         db.session.commit()
-        registrar_auditoria(
-            "Compras", "Exclusão S.C.", f"{num} removida"
-        )
-        flash("Solicitação excluída.")
+        flash("Solicitação de compra excluída.")
     return redirect(url_for("central_gestao", tab="compras"))
 
 
@@ -5719,88 +5756,116 @@ def excel_compras():
     compras = SolicitacaoCompra.query.order_by(
         SolicitacaoCompra.id.desc()
     ).all()
-    dados = []
+    linhas = []
     for c in compras:
-        for idx, it in enumerate(c.itens, start=1):
-            dados.append({
-                "Número S.C.": c.numero_sc,
-                "Classificação": c.tipo_sc,
+        if not c.itens:
+            linhas.append({
+                "Código S.C.": c.numero_sc,
+                "Criticidade": c.tipo_sc,
+                "Solicitante": c.solicitante,
+                "Centro Custo": c.centro_custo,
+                "Objeto": c.objeto_solicitacao,
+                "Item": "-",
+                "Qtd": 0,
                 "Status": c.status_aprovacao,
                 "Data": c.data_solicitacao,
-                "Solicitante": c.solicitante,
-                "Centro de Custo": c.centro_custo,
-                "Objeto": c.objeto_solicitacao,
-                "Item": idx,
-                "Descritivo": it.descritivo,
-                "Qtd": it.quantidade,
-                "Unidade": it.unidade,
-                "Link / Referência": it.link_referencia or "",
             })
+        else:
+            for it in c.itens:
+                linhas.append({
+                    "Código S.C.": c.numero_sc,
+                    "Criticidade": c.tipo_sc,
+                    "Solicitante": c.solicitante,
+                    "Centro Custo": c.centro_custo,
+                    "Objeto": c.objeto_solicitacao,
+                    "Item": it.descritivo,
+                    "Qtd": it.quantidade,
+                    "Status": c.status_aprovacao,
+                    "Data": c.data_solicitacao,
+                })
     return gerar_excel(
-        pd.DataFrame(dados),
-        "Compras SC",
+        pd.DataFrame(linhas),
+        "Solicitacoes_Compras",
         "solicitacoes_compras",
         coluna_status="Status",
     )
 
 
-@app.route("/governanca/backup-json")
+# ==============================================================================
+# ROTAS DE BACKUP & EXPORTAÇÃO COMPLETA DO BANCO DE DADOS
+# ==============================================================================
+@app.route("/governanca/exportar-json")
 @requer_login
 def exportar_backup_json():
-    dados = serializar_banco_completo()
-    conteudo = json.dumps(dados, ensure_ascii=False, indent=2).encode("utf-8")
+    pacote = serializar_banco_completo()
+    conteudo = json.dumps(pacote, ensure_ascii=False, indent=2).encode("utf-8")
     memoria = BytesIO(conteudo)
     memoria.seek(0)
-    nome = f"backup_completo_jamaica_{datetime.now():%Y%m%d_%H%M%S}.json"
-    registrar_auditoria(
-        "Governança",
-        "Exportação Backup JSON",
-        "Cópia completa do banco exportada",
-    )
+    nome = f"backup_jamaica_completo_{datetime.now():%Y%m%d_%H%M%S}.json"
+    registrar_auditoria("Governança", "Backup JSON Exportado", nome)
     return send_file(
         memoria,
         as_attachment=True,
         download_name=nome,
-        mimetype="application/json",
+        mimetype="application/json; charset=utf-8",
     )
 
 
-@app.route("/governanca/backup-excel-completo")
+@app.route("/governanca/exportar-excel-completo")
 @requer_login
 def exportar_backup_excel_completo():
+    pacote = serializar_banco_completo()
+    hoje = date.today()
+
+    df_resumo = pd.DataFrame([
+        {
+            "Sistema": pacote["sistema"],
+            "Data da Exportação": pacote["exportado_em"],
+            "Banco de Dados": pacote["motor_banco"],
+            "Total O.S.": pacote["resumo"]["ordens_servico"],
+            "Total Itens Estoque": pacote["resumo"]["itens_estoque"],
+            "Total Movimentações": pacote["resumo"]["movimentacoes"],
+            "Total Máquinas Spare": pacote["resumo"]["maquinas_spare"],
+            "Total Planos PCM": pacote["resumo"]["planos_pcm"],
+            "Total Arquivos PCM": pacote["resumo"]["arquivos_pcm"],
+            "Total Solicitações Compra": pacote["resumo"][
+                "solicitacoes_compras"
+            ],
+            "Total Logs Auditoria": pacote["resumo"]["logs_auditoria"],
+        }
+    ])
+
     ordens = OrdemServico.query.order_by(OrdemServico.id.desc()).all()
     df_os = pd.DataFrame([
         {
-            "Número O.S.": o.numero_os,
+            "Número OS": o.numero_os,
             "Solicitante": o.solicitante,
-            "Máquina / Setor": o.setor or "",
-            "Causa": o.titulo or "",
+            "Máquina / Equipamento": o.setor,
+            "Causa": o.titulo,
             "Prioridade": o.prioridade,
-            "Responsável": o.responsavel or "",
-            "Tipo Manutenção": o.tipo_manutencao or "",
-            "Funcionários": o.funcionarios or "",
-            "Tempo Apontado": (
-                horas_decimais_para_hhmm(o.horas_trabalhadas)
-                if o.horas_trabalhadas
-                else ""
-            ),
-            "Laudo Técnico": o.observacao_tecnica or "",
+            "Setor": o.responsavel,
+            "Tipo Manutenção": o.tipo_manutencao,
+            "Executantes": o.funcionarios,
+            "Horas Apontadas": horas_decimais_para_hhmm(o.horas_trabalhadas),
+            "Laudo Técnico": o.observacao_tecnica,
+            "Motivo Espera": o.motivo_pausa,
+            "Qtd Fotos Evidência": len(listar_evidencias_ordem(o)),
             "Status": o.status,
             "Abertura": o.abertura,
-            "Finalização": o.finalizacao or "",
-            "Lead Time": o.tempo_total or "",
+            "Finalização": o.finalizacao,
+            "Lead Time": o.tempo_total,
         }
         for o in ordens
     ])
 
-    pecas = ItemEstoque.query.order_by(ItemEstoque.nome.asc()).all()
-    df_est = pd.DataFrame([
+    pecas = ItemEstoque.query.order_by(ItemEstoque.id.desc()).all()
+    df_estoque = pd.DataFrame([
         {
             "Código": p.codigo,
             "Peça": p.nome,
-            "Categoria": p.categoria or "",
-            "Localização": p.localizacao or "",
-            "Saldo Atual": p.quantidade,
+            "Categoria": p.categoria,
+            "Localização": p.localizacao,
+            "Quantidade": p.quantidade,
             "Estoque Mínimo": p.estoque_minimo,
             "Status": (
                 "Baixo Estoque"
@@ -5812,44 +5877,60 @@ def exportar_backup_excel_completo():
         for p in pecas
     ])
 
-    maquinas = MaquinaSpare.query.order_by(MaquinaSpare.maquina.asc()).all()
-    rows_spare = []
+    movs = HistoricoMovimentacao.query.order_by(
+        HistoricoMovimentacao.id.desc()
+    ).all()
+    df_movs = pd.DataFrame([
+        {
+            "Data / Hora": m.data_hora,
+            "Tipo": m.tipo,
+            "Código": m.peca_codigo,
+            "Peça": m.peca_nome,
+            "Quantidade": m.quantidade,
+            "Solicitante / Origem": m.solicitante,
+        }
+        for m in movs
+    ])
+
+    maquinas = MaquinaSpare.query.order_by(MaquinaSpare.id.desc()).all()
+    linhas_spare = []
     for m in maquinas:
-        if m.pecas:
-            for ps in m.pecas:
-                rows_spare.append({
-                    "Máquina": m.maquina,
-                    "Modelo": m.modelo,
-                    "Setor": m.setor or "",
-                    "Peça": ps.nome_peca,
-                    "Código": ps.codigo_peca or "",
-                    "Qtd": ps.quantidade,
-                    "Observação": ps.observacao or "",
-                })
-        else:
-            rows_spare.append({
+        if not m.pecas:
+            linhas_spare.append({
                 "Máquina": m.maquina,
                 "Modelo": m.modelo,
-                "Setor": m.setor or "",
-                "Peça": "",
-                "Código": "",
+                "Setor": m.setor,
+                "Notas": m.pecas_necessarias,
+                "Peça Vinculada": "-",
+                "Código SKU": "-",
                 "Qtd": 0,
-                "Observação": m.pecas_necessarias or "",
+                "Observação": "-",
             })
-    df_spare = pd.DataFrame(rows_spare)
+        else:
+            for ps in m.pecas:
+                linhas_spare.append({
+                    "Máquina": m.maquina,
+                    "Modelo": m.modelo,
+                    "Setor": m.setor,
+                    "Notas": m.pecas_necessarias,
+                    "Peça Vinculada": ps.nome_peca,
+                    "Código SKU": ps.codigo_peca,
+                    "Qtd": ps.quantidade,
+                    "Observação": ps.observacao,
+                })
+    df_spare = pd.DataFrame(linhas_spare)
 
-    planos = PlanoPreventivo.query.all()
-    hoje = date.today()
+    planos = PlanoPreventivo.query.order_by(PlanoPreventivo.id.desc()).all()
     df_pcm = pd.DataFrame([
         {
             "Máquina": p.maquina,
-            "Tag": p.codigo_maquina or "",
-            "Setor": p.setor or "",
+            "Tag": p.codigo_maquina,
+            "Setor": p.setor,
+            "Atividade": p.atividade,
             "Frequência": p.frequencia,
+            "Responsável": p.responsavel,
             "Próxima Execução": p.proxima_execucao,
-            "Responsável": p.responsavel or "",
             "Status": status_plano(p, hoje),
-            "Roteiro": p.atividade,
         }
         for p in planos
     ])
@@ -5857,82 +5938,105 @@ def exportar_backup_excel_completo():
     compras = SolicitacaoCompra.query.order_by(
         SolicitacaoCompra.id.desc()
     ).all()
-    rows_sc = []
+    linhas_sc = []
     for c in compras:
-        for idx, it in enumerate(c.itens, start=1):
-            rows_sc.append({
-                "Número S.C.": c.numero_sc,
-                "Classificação": c.tipo_sc,
+        if not c.itens:
+            linhas_sc.append({
+                "Código S.C.": c.numero_sc,
+                "Criticidade": c.tipo_sc,
+                "Solicitante": c.solicitante,
+                "Centro Custo": c.centro_custo,
+                "Objeto": c.objeto_solicitacao,
+                "Item": "-",
+                "Qtd": 0,
+                "Unidade": "-",
+                "Link / Ref": "-",
                 "Status": c.status_aprovacao,
                 "Data": c.data_solicitacao,
-                "Solicitante": c.solicitante,
-                "Centro de Custo": c.centro_custo,
-                "Objeto": c.objeto_solicitacao,
-                "Item": idx,
-                "Descritivo": it.descritivo,
-                "Qtd": it.quantidade,
-                "Unidade": it.unidade,
-                "Link": it.link_referencia or "",
             })
-    df_sc = pd.DataFrame(rows_sc)
+        else:
+            for it in c.itens:
+                linhas_sc.append({
+                    "Código S.C.": c.numero_sc,
+                    "Criticidade": c.tipo_sc,
+                    "Solicitante": c.solicitante,
+                    "Centro Custo": c.centro_custo,
+                    "Objeto": c.objeto_solicitacao,
+                    "Item": it.descritivo,
+                    "Qtd": it.quantidade,
+                    "Unidade": it.unidade,
+                    "Link / Ref": it.link_referencia,
+                    "Status": c.status_aprovacao,
+                    "Data": c.data_solicitacao,
+                })
+    df_compras = pd.DataFrame(linhas_sc)
 
+    logs = LogAuditoria.query.order_by(LogAuditoria.id.desc()).all()
+    df_logs = pd.DataFrame([
+        {
+            "Data / Hora": l.data_hora,
+            "Módulo": l.modulo,
+            "Ação": l.acao,
+            "Detalhes": l.detalhes,
+        }
+        for l in logs
+    ])
+
+    abas = [
+        ("Resumo_Geral", df_resumo, None),
+        ("Ordens_Servico", df_os, "Status"),
+        ("Estoque", df_estoque, "Status"),
+        ("Movimentacoes", df_movs, None),
+        ("Spare_Parts", df_spare, None),
+        ("Planos_PCM", df_pcm, "Status"),
+        ("Compras_SC", df_compras, "Status"),
+        ("Auditoria", df_logs, None),
+    ]
     registrar_auditoria(
-        "Governança",
-        "Exportação Backup Excel",
-        "Planilha consolidada multi-abas gerada",
+        "Governança", "Backup Excel Multi-Abas Exportado", "Planilha geral"
     )
-    return gerar_excel_multiplas_abas(
-        [
-            ("Ordens de Servico", df_os, "Status"),
-            ("Estoque", df_est, "Status"),
-            ("Spare Parts", df_spare, None),
-            ("Cronograma PCM", df_pcm, "Status"),
-            ("Compras SC", df_sc, "Status"),
-        ],
-        "backup_geral_jamaica",
-    )
+    return gerar_excel_multiplas_abas(abas, "backup_jamaica_completo")
 
 
-@app.route("/governanca/backup")
+@app.route("/governanca/backup-db")
 @requer_login
 def baixar_backup_db():
     if IS_POSTGRES or not os.path.exists(DB_PATH):
         flash(
-            "O banco atual roda na nuvem (PostgreSQL). Utilize 'Exportar Banco"
-            " Completo (.JSON)' ou 'Planilha Geral Multi-Abas (.XLSX)'."
+            "Download direto de arquivo .DB disponível apenas em ambiente"
+            " SQLite local. Use o Backup JSON ou Excel Multi-Abas."
         )
         return redirect(url_for("central_gestao", tab="governanca"))
     registrar_auditoria(
-        "Governança",
-        "Download Backup",
-        "Cópia manual do banco os.db baixada",
+        "Governança", "Download Backup DB", "Cópia manual do os.db"
     )
     return send_file(
         DB_PATH,
         as_attachment=True,
-        download_name=f"os_backup_manual_{datetime.now():%Y%m%d_%H%M}.db",
+        download_name=f"backup_os_{datetime.now():%Y%m%d_%H%M}.db",
     )
 
 
-def obter_ip_rede():
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+# ==============================================================================
+# INICIALIZAÇÃO DO SERVIDOR
+# ==============================================================================
+def obter_ip_local():
     try:
-        s.connect(("8.8.8.8", 80))
-        ip = s.getsockname()[0]
-    except Exception:
-        ip = "127.0.0.1"
-    finally:
-        s.close()
-    return ip
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
 
 
 if __name__ == "__main__":
     porta = int(os.environ.get("PORT", 5000))
-    ip_local = obter_ip_rede()
+    ip_rede = obter_ip_local()
+    print("\n" + "=" * 68)
+    print("  CENTRAL DE MANUTENÇÃO INDUSTRIAL — JAMAICA")
     print("=" * 68)
-    print("  CENTRAL DE MANUTENÇÃO JAMAICA — INICIADA COM SUCESSO")
-    print(f"  Banco de Dados : {'PostgreSQL (Nuvem)' if IS_POSTGRES else 'SQLite Local (os.db)'}")
+    print(f"  Banco de Dados : {'PostgreSQL' if IS_POSTGRES else 'SQLite'}")
     print(f"  Acesso Local   : http://127.0.0.1:{porta}")
-    print(f"  Acesso na Rede : http://{ip_local}:{porta}")
-    print("=" * 68)
-    app.run(host="0.0.0.0", port=porta, debug=False, threaded=True)
+    print(f"  Acesso Rede    : http://{ip_rede}:{porta}")
+    print("=" * 68 + "\n")
+    app.run(host="0.0.0.0", port=porta, debug=False)
